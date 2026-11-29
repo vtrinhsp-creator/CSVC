@@ -20,6 +20,9 @@
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <!-- SheetJS (XLSX) để đọc & xuất file Excel (.xlsx) mẫu -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Firebase SDK (App & Realtime Database) để đồng bộ dữ liệu thời gian thực -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
     <script>
         tailwind.config = {
@@ -261,9 +264,9 @@
                     <span class="font-semibold text-slate-700">Hệ thống Quản lý Cơ sở Vật chất Trường THPT Gia Viễn B, tỉnh Ninh Bình</span> — Áp dụng Thông tư 39/2021/TT-BGDĐT & Quy định kiểm kê tài sản công.
                 </div>
                 <div class="flex items-center gap-3">
-                    <span class="inline-flex items-center gap-1.5 text-emerald-600 font-medium">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        Kết nối QR từ xa sẵn sàng
+                    <span id="firebase-footer-status" class="inline-flex items-center gap-1.5 text-slate-600 font-medium">
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                        Lưu cục bộ (Chưa kết nối Firebase)
                     </span>
                 </div>
             </footer>
@@ -364,6 +367,7 @@
             try {
                 localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(USERS_DB));
             } catch (e) {}
+            if (typeof syncCollectionToFirebase === 'function') syncCollectionToFirebase('users', USERS_DB);
         }
 
         function saveSessionPhone(phone) {
@@ -695,12 +699,33 @@
         const DEPTS_STORAGE_KEY = "csvc_thpt_giavienb_depts_v3";
         const ASSETS_STORAGE_KEY = "csvc_thpt_giavienb_assets_v3";
 
+        const BORROW_STORAGE_KEY = "csvc_thpt_giavienb_borrows_v3";
+        const HANDOVER_STORAGE_KEY = "csvc_thpt_giavienb_handovers_v3";
+        const LIQUIDATION_STORAGE_KEY = "csvc_thpt_giavienb_liquidations_v3";
+
         function saveDepartmentsToStorage() {
             try { localStorage.setItem(DEPTS_STORAGE_KEY, JSON.stringify(DEPARTMENTS)); } catch (e) {}
+            if (typeof syncCollectionToFirebase === 'function') syncCollectionToFirebase('departments', DEPARTMENTS);
         }
 
         function saveAssetsToStorage() {
             try { localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(ASSETS)); } catch (e) {}
+            if (typeof syncCollectionToFirebase === 'function') syncCollectionToFirebase('assets', ASSETS);
+        }
+
+        function saveBorrowsToStorage() {
+            try { localStorage.setItem(BORROW_STORAGE_KEY, JSON.stringify(BORROW_RECORDS)); } catch (e) {}
+            if (typeof syncCollectionToFirebase === 'function') syncCollectionToFirebase('borrows', BORROW_RECORDS);
+        }
+
+        function saveHandoversToStorage() {
+            try { localStorage.setItem(HANDOVER_STORAGE_KEY, JSON.stringify(HANDOVER_RECORDS)); } catch (e) {}
+            if (typeof syncCollectionToFirebase === 'function') syncCollectionToFirebase('handovers', HANDOVER_RECORDS);
+        }
+
+        function saveLiquidationsToStorage() {
+            try { localStorage.setItem(LIQUIDATION_STORAGE_KEY, JSON.stringify(LIQUIDATION_RECORDS)); } catch (e) {}
+            if (typeof syncCollectionToFirebase === 'function') syncCollectionToFirebase('liquidations', LIQUIDATION_RECORDS);
         }
 
         (function initDepartmentsAndAssetsFromStorage() {
@@ -716,6 +741,11 @@
                     if (Array.isArray(parsedAssets) && parsedAssets.length > 0) ASSETS = parsedAssets;
                 }
             } catch (e) {}
+            // Đảm bảo mọi thiết bị đều có Tình trạng đầu năm & Tình trạng cuối năm
+            ASSETS.forEach(a => {
+                if (!a.startYearStatus) a.startYearStatus = a.status || 'Tốt';
+                if (!a.endYearStatus) a.endYearStatus = a.status || 'Tốt';
+            });
         })();
 
                 // Dữ liệu Đăng kí mượn / trả thiết bị
@@ -825,6 +855,52 @@
                 decisionNo: "QĐ-118/THPTGVB-CSVC"
             }
         ];
+
+        (function initRecordsFromStorage() {
+            try {
+                const rb = localStorage.getItem(BORROW_STORAGE_KEY);
+                if (rb) { const p = JSON.parse(rb); if (Array.isArray(p)) BORROW_RECORDS = p; }
+                const rh = localStorage.getItem(HANDOVER_STORAGE_KEY);
+                if (rh) { const p = JSON.parse(rh); if (Array.isArray(p)) HANDOVER_RECORDS = p; }
+                const rl = localStorage.getItem(LIQUIDATION_STORAGE_KEY);
+                if (rl) { const p = JSON.parse(rl); if (Array.isArray(p)) LIQUIDATION_RECORDS = p; }
+            } catch (e) {}
+        })();
+
+        // Dữ liệu Kê khai CSVC đầu năm & Báo cáo CSVC cuối năm theo mẫu
+        const YEARLY_CSVC_STORAGE_KEY = "csvc_thpt_giavienb_yearly_csvc_v1";
+        let YEARLY_CSVC_DATA = {
+            schoolYear: "2026 - 2027",
+            totalClasses: 30,
+            totalStudents: 1260,
+            solidClassrooms: 30,
+            semiSolidClassrooms: 0,
+            labRooms: 5,
+            campusArea: "15.200 m²",
+            startYearDate: "2026-09-05",
+            startYearNote: "Cơ sở vật chất cơ bản đáp ứng yêu cầu dạy học Chương trình GDPT 2018; toàn bộ phòng học và phòng thực hành bộ môn đã được kiểm tra an toàn trước khai giảng.",
+            startYearProposal: "Đề nghị Sở GD&ĐT Ninh Bình quan tâm cấp bổ sung các thiết bị dạy học tối thiểu còn thiếu so với định mức Thông tư 39/2021/TT-BGDĐT (môn Vật lí, Sinh học, Công nghệ).",
+            endYearDate: "2027-05-25",
+            endYearEvaluation: "Trong năm học, nhà trường đã khai thác hiệu quả 100% phòng thực hành bộ môn và thiết bị dạy học tối thiểu; triển khai kiểm tra định kỳ qua mã QR từ xa giúp phát hiện và khắc phục kịp thời các hư hỏng nhẹ.",
+            endYearProposal: "Đề nghị phê duyệt thanh lý các tài sản đã hết niên hạn sử dụng, hư hỏng nặng không thể sửa chữa và cấp kinh phí bảo trì, mua sắm bổ sung cho năm học tiếp theo."
+        };
+
+        function saveYearlyCSVCDataToStorage() {
+            try { localStorage.setItem(YEARLY_CSVC_STORAGE_KEY, JSON.stringify(YEARLY_CSVC_DATA)); } catch (e) {}
+            if (typeof syncCollectionToFirebase === 'function') syncCollectionToFirebase('yearlyReport', YEARLY_CSVC_DATA);
+        }
+
+        (function initYearlyCSVCFromStorage() {
+            try {
+                const raw = localStorage.getItem(YEARLY_CSVC_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') {
+                        YEARLY_CSVC_DATA = { ...YEARLY_CSVC_DATA, ...parsed };
+                    }
+                }
+            } catch (e) {}
+        })();
 
         /**
          * =====================================================================
@@ -1050,7 +1126,7 @@
             { id: "admin_handover", label: "Bàn giao tài sản", icon: "fa-people-arrows", subtitle: "Lập biên bản bàn giao thiết bị cho phòng ban / giáo viên phụ trách" },
             { id: "admin_liquidation", label: "Thanh lí tài sản", icon: "fa-trash-can-arrow-up", subtitle: "Đề xuất, phê duyệt và xuất biên bản thanh lý tài sản công" },
             { id: "admin_reports", label: "Báo cáo thống kê & Biểu mẫu", icon: "fa-chart-pie", subtitle: "Thống kê tài sản, mượn trả thiết bị & Biểu mẫu rà soát chuẩn Nhà nước" },
-            { id: "admin_settings", label: "Cài đặt hệ thống & SĐT Admin", icon: "fa-gear", subtitle: "Cập nhật số điện thoại đăng nhập Admin, đổi mật khẩu bảo mật và đồng bộ thông tin quản trị" }
+            { id: "admin_settings", label: "Cài đặt hệ thống & Firebase", icon: "fa-gear", subtitle: "Cấu hình kết nối Firebase Realtime Database, đổi SĐT Admin & đồng bộ dữ liệu đa thiết bị" }
         ];
 
         function renderSidebar() {
@@ -1252,8 +1328,9 @@
                                             </td>
                                             <td class="py-3.5 px-4 align-top text-center whitespace-nowrap">
                                                 ${getStatusBadge(asset.status)}
-                                                <div class="text-[10px] text-slate-400 mt-1">
-                                                    Tick: ${(asset.lastChecklist || []).length}/${INSPECTION_CHECKLIST_ITEMS.length} tiêu chí
+                                                <div class="text-[10px] text-slate-500 mt-1 space-y-0.5">
+                                                    <div>Đầu năm: <b class="text-slate-700">${asset.startYearStatus || asset.status}</b></div>
+                                                    <div>Cuối năm: <b class="${(asset.endYearStatus || asset.status) === 'Tốt' ? 'text-emerald-700' : 'text-rose-600'}">${asset.endYearStatus || asset.status}</b></div>
                                                 </div>
                                             </td>
                                             <td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
@@ -1703,6 +1780,14 @@
                             </p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="downloadRoomEquipmentExcelTemplate('${rv.selectedDeptId}')"
+                                class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition">
+                                <i class="fa-solid fa-file-excel mr-1"></i>Tải Excel mẫu kê khai phòng
+                            </button>
+                            <button type="button" onclick="openExcelImportModal('room_assets', '${rv.selectedDeptId}')"
+                                class="px-3 py-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold shadow-2xs transition">
+                                <i class="fa-solid fa-file-import mr-1"></i>Nhập Excel kê khai phòng
+                            </button>
                             <button onclick="STATE.roomViewState.sourceFilter='ALL'; renderRoomClassificationView(document.getElementById('main-content'))"
                                 class="px-3 py-1.5 rounded-xl text-xs font-semibold transition ${rv.sourceFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
                                 Tất cả (${roomAssets.length})
@@ -2087,6 +2172,7 @@
                 returnCondition: ""
             });
 
+            saveBorrowsToStorage();
             showToast(`Đã tạo phiếu đăng ký mượn ${newId} thành công!`, "success");
             renderBorrowView(document.getElementById('main-content'));
         }
@@ -2095,6 +2181,7 @@
             const rec = BORROW_RECORDS.find(r => r.id === recordId);
             if (rec) {
                 rec.status = 'Đang mượn';
+                saveBorrowsToStorage();
                 showToast(`Đã phê duyệt xuất thiết bị cho phiếu ${recordId}`, "success");
                 renderBorrowView(document.getElementById('main-content'));
             }
@@ -2157,6 +2244,7 @@
                 saveAssetsToStorage();
             }
 
+            saveBorrowsToStorage();
             closeModal();
             showToast(`Đã xác nhận trả thiết bị phiếu ${recordId} và cập nhật tình trạng kho!`, "success");
             renderBorrowView(document.getElementById('main-content'));
@@ -2826,6 +2914,117 @@
                             </ul>
                         </div>
                     </div>
+
+                    <!-- ==================== PHẦN KẾT NỐI FIREBASE REALTIME DATABASE ==================== -->
+                    <div class="lg:col-span-12 bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+                        <div class="px-6 py-5 bg-gradient-to-r from-amber-600 via-orange-600 to-rose-600 text-white flex flex-wrap items-center justify-between gap-4">
+                            <div class="flex items-center gap-3.5">
+                                <div class="w-11 h-11 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-fire text-xl text-amber-200"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-base sm:text-lg">Kết Nối Firebase Realtime Database (Đồng Bộ Đám Mây)</h3>
+                                    <p class="text-xs text-amber-100 mt-0.5">Đồng bộ thời gian thực Danh mục thiết bị, Phòng ban, Tài khoản GV, Phiếu mượn & Kết quả quét QR giữa máy tính và điện thoại</p>
+                                </div>
+                            </div>
+                            <span id="settings-fb-badge" class="px-3.5 py-1.5 rounded-full text-xs font-bold ${FIREBASE_STATE.connected ? 'bg-emerald-400 text-slate-950' : 'bg-slate-950/35 text-white border border-white/25'}">
+                                ${FIREBASE_STATE.connected ? '<i class="fa-solid fa-circle-check mr-1"></i>Đã kết nối Realtime' : '<i class="fa-solid fa-plug-circle-xmark mr-1"></i>Chưa kết nối'}
+                            </span>
+                        </div>
+
+                        <div class="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+                            <!-- Form chỉ nhập duy nhất đoạn mã Firebase (không cần điền từng ô) -->
+                            <div class="lg:col-span-8 space-y-4">
+                                <form onsubmit="handleSaveAndConnectFirebase(event)" class="space-y-4">
+                                    <div>
+                                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                                            <label class="text-xs font-bold text-slate-800">
+                                                <i class="fa-solid fa-code text-amber-600 mr-1"></i>
+                                                Dán mã cấu hình <code class="bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded text-slate-700">firebaseConfig</code> *
+                                            </label>
+                                            <span class="text-[11px] text-slate-500">Chỉ cần dán nguyên đoạn mã từ Firebase Console, hệ thống tự động nhận diện</span>
+                                        </div>
+                                        <textarea id="fb-code-input" rows="8" required
+                                            placeholder='const firebaseConfig = {
+  apiKey: "AIzaSy...",
+  authDomain: "ten-du-an.firebaseapp.com",
+  databaseURL: "https://ten-du-an-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "ten-du-an",
+  storageBucket: "ten-du-an.appspot.com",
+  messagingSenderId: "123456789",
+  appId: "1:123456789:web:abcdef"
+};'
+                                            class="w-full px-4 py-3 rounded-2xl border border-slate-300 bg-slate-950 text-emerald-300 placeholder:text-slate-500 text-xs font-mono leading-relaxed outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 transition">${getFormattedFirebaseConfigForTextarea()}</textarea>
+                                    </div>
+
+                                    <label class="w-full flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer select-none">
+                                        <input type="checkbox" id="fb-autoSync" ${FIREBASE_STATE.autoSync !== false ? 'checked' : ''} class="w-4 h-4 rounded text-amber-600">
+                                        <span class="text-xs font-semibold text-slate-700">Tự động đồng bộ dữ liệu thời gian thực hai chiều (Realtime Sync)</span>
+                                    </label>
+
+                                    <div class="flex flex-wrap items-center gap-2.5 pt-1">
+                                        <button type="submit"
+                                            class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold text-xs sm:text-sm shadow-md transition">
+                                            <i class="fa-solid fa-plug-circle-bolt mr-1.5"></i>Lưu mã & Kết nối Firebase
+                                        </button>
+                                        ${FIREBASE_STATE.connected ? `
+                                            <button type="button" onclick="pushAllDataToFirebase(true)"
+                                                class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm transition">
+                                                <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>Đẩy dữ liệu lên Cloud
+                                            </button>
+                                            <button type="button" onclick="pullAllDataFromFirebase(true)"
+                                                class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm transition">
+                                                <i class="fa-solid fa-cloud-arrow-down mr-1.5"></i>Tải dữ liệu từ Cloud
+                                            </button>
+                                            <button type="button" onclick="copyFirebaseShareLink()"
+                                                class="px-4 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold text-xs sm:text-sm transition">
+                                                <i class="fa-solid fa-share-nodes mr-1.5"></i>Chép link kết nối cho GV
+                                            </button>
+                                            <button type="button" onclick="disconnectFirebase()"
+                                                class="px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-xs sm:text-sm transition">
+                                                Ngắt kết nối
+                                            </button>
+                                        ` : ''}
+                                    </div>
+                                </form>
+                            </div>
+
+                            <!-- Hướng dẫn nhanh & Trạng thái đồng bộ -->
+                            <div class="lg:col-span-4 space-y-4">
+                                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+                                    <div class="font-bold text-slate-900 flex items-center gap-2">
+                                        <i class="fa-solid fa-database text-amber-600"></i>
+                                        Trạng thái đồng bộ dữ liệu
+                                    </div>
+                                    <div class="flex justify-between py-1 border-b border-slate-200/70">
+                                        <span class="text-slate-500">Trạng thái:</span>
+                                        <b class="${FIREBASE_STATE.connected ? 'text-emerald-600' : 'text-amber-600'}">${FIREBASE_STATE.connected ? 'Đang kết nối' : 'Ngoại tuyến (Local)'}</b>
+                                    </div>
+                                    <div class="flex justify-between py-1 border-b border-slate-200/70">
+                                        <span class="text-slate-500">Lần đồng bộ cuối:</span>
+                                        <b class="text-slate-800">${FIREBASE_STATE.lastSyncTime || 'Chưa đồng bộ'}</b>
+                                    </div>
+                                    <div class="flex justify-between py-1">
+                                        <span class="text-slate-500">Dữ liệu đồng bộ:</span>
+                                        <b class="text-slate-800">6 bảng (TB, PB, TK, Mượn, BG, TL)</b>
+                                    </div>
+                                </div>
+
+                                <div class="p-4 rounded-2xl bg-blue-50/70 border border-blue-100 space-y-2 text-xs text-blue-950">
+                                    <div class="font-bold flex items-center gap-1.5">
+                                        <i class="fa-solid fa-book-open text-primary-600"></i>
+                                        Hướng dẫn tạo Firebase miễn phí (2 phút)
+                                    </div>
+                                    <ol class="list-decimal pl-4 space-y-1.5 text-[11px] leading-relaxed text-slate-700">
+                                        <li>Truy cập <b>console.firebase.google.com</b> → Tạo dự án mới (VD: <i>csvc-thpt-giavienb</i>).</li>
+                                        <li>Vào mục <b>Build → Realtime Database</b> → Chọn <b>Create Database</b> → Chọn <b>Start in test mode</b>.</li>
+                                        <li>Vào <b>Project Settings (biểu tượng bánh răng)</b> → Thêm ứng dụng Web (<code>&lt;/&gt;</code>) → Sao chép nguyên đoạn <code>firebaseConfig</code> dán trực tiếp vào ô mã bên trái.</li>
+                                        <li>Nhấn <b>Lưu mã & Kết nối Firebase</b> — hệ thống sẽ tự phân tích mã và đồng bộ dữ liệu ngay mà không cần điền từng ô.</li>
+                                    </ol>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             `;
         }
@@ -2956,15 +3155,18 @@
                     <div class="lg:col-span-8">
                         <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
                             <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                                <h3 class="font-bold text-slate-900">Danh mục phòng ban & Phòng bộ môn (${DEPARTMENTS.length})</h3>
+                                <div>
+                                    <h3 class="font-bold text-slate-900">Danh mục phòng ban, lớp học & Phòng bộ môn (${DEPARTMENTS.length})</h3>
+                                    <p class="text-[11px] text-slate-500 mt-0.5">Hỗ trợ nhập hàng loạt danh sách phòng ban/lớp học và kê khai thiết bị từng phòng bằng Excel</p>
+                                </div>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <button onclick="downloadDepartmentExcelTemplate()"
                                         class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition">
-                                        <i class="fa-solid fa-file-excel mr-1"></i>Tải Excel mẫu
+                                        <i class="fa-solid fa-file-excel mr-1"></i>Mẫu Excel Phòng/Lớp
                                     </button>
                                     <button onclick="openExcelImportModal('departments')"
                                         class="px-3 py-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold shadow-xs transition">
-                                        <i class="fa-solid fa-file-import mr-1"></i>Cập nhật từ Excel
+                                        <i class="fa-solid fa-file-import mr-1"></i>Nhập DS Phòng/Lớp (Excel)
                                     </button>
                                 </div>
                             </div>
@@ -2999,9 +3201,17 @@
                                                         <div class="text-[10px] text-slate-500 mt-1">${formatVND(totalVal)}</div>
                                                     </td>
                                                     <td class="py-3 px-4 text-right whitespace-nowrap">
-                                                        <button onclick="deleteDepartment('${d.id}')" class="p-2 rounded-lg text-rose-600 hover:bg-rose-50 text-xs transition" title="Xóa phòng ban">
-                                                            <i class="fa-solid fa-trash"></i>
-                                                        </button>
+                                                        <div class="inline-flex items-center gap-1">
+                                                            <button onclick="downloadRoomEquipmentExcelTemplate('${d.id}')" class="p-2 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs transition" title="Tải mẫu Excel kê khai thiết bị của phòng này">
+                                                                <i class="fa-solid fa-file-excel"></i>
+                                                            </button>
+                                                            <button onclick="openExcelImportModal('room_assets', '${d.id}')" class="p-2 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs transition" title="Nhập Excel kê khai thiết bị phòng này">
+                                                                <i class="fa-solid fa-file-import"></i>
+                                                            </button>
+                                                            <button onclick="deleteDepartment('${d.id}')" class="p-2 rounded-lg text-rose-600 hover:bg-rose-50 text-xs transition" title="Xóa phòng ban">
+                                                                <i class="fa-solid fa-trash"></i>
+                                                            </button>
+                                                        </div>
                                                     </td>
                                                 </tr>
                                             `;
@@ -3387,9 +3597,23 @@
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Tình trạng</label>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Tình trạng hiện tại</label>
                                 <select id="edit-status" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
                                     ${["Tốt", "Hư hỏng nhẹ", "Hư hỏng nặng", "Chờ thanh lý", "Đã thanh lý"].map(s => `<option value="${s}" ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Tình trạng đầu năm học</label>
+                                <select id="edit-start-status" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+                                    ${["Tốt", "Hư hỏng nhẹ", "Hư hỏng nặng", "Chờ thanh lý", "Đã thanh lý"].map(s => `<option value="${s}" ${s === (a.startYearStatus || a.status) ? 'selected' : ''}>${s}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Tình trạng cuối năm học</label>
+                                <select id="edit-end-status" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+                                    ${["Tốt", "Hư hỏng nhẹ", "Hư hỏng nặng", "Chờ thanh lý", "Đã thanh lý"].map(s => `<option value="${s}" ${s === (a.endYearStatus || a.status) ? 'selected' : ''}>${s}</option>`).join('')}
                                 </select>
                             </div>
                         </div>
@@ -3416,6 +3640,8 @@
             a.departmentId = document.getElementById('edit-dept').value;
             a.custodian = getDeptById(a.departmentId).manager;
             a.status = document.getElementById('edit-status').value;
+            a.startYearStatus = document.getElementById('edit-start-status')?.value || a.status;
+            a.endYearStatus = document.getElementById('edit-end-status')?.value || a.status;
             a.specs = document.getElementById('edit-specs').value.trim();
             saveAssetsToStorage();
             closeModal();
@@ -3562,6 +3788,7 @@
                 note: note || "Bàn giao tài sản theo quyết định Ban Giám hiệu"
             });
 
+            saveHandoversToStorage();
             showToast(`Đã lập biên bản bàn giao "${asset.name}" sang ${getDeptById(toDeptId).name}!`, "success");
             renderAdminHandoverView(document.getElementById('main-content'));
         }
@@ -3686,6 +3913,8 @@
                 decisionNo: document.getElementById('liq-decision').value.trim()
             });
 
+            saveAssetsToStorage();
+            saveLiquidationsToStorage();
             showToast(`Đã lập hồ sơ đề xuất thanh lý cho tài sản ${asset.code}!`, "success");
             renderAdminLiquidationView(document.getElementById('main-content'));
         }
@@ -3700,6 +3929,7 @@
                 () => {
                     liq.status = 'Đã thanh lý';
                     if (asset) { asset.status = 'Đã thanh lý'; saveAssetsToStorage(); }
+                    saveLiquidationsToStorage();
                     showToast(`Đã phê duyệt thanh lý ${liq.id} và ghi giảm tài sản!`, "success");
                     renderAdminLiquidationView(document.getElementById('main-content'));
                 },
@@ -3748,19 +3978,52 @@
                     </div>
                 </div>
 
-                <!-- Biểu đồ thống kê trực quan (Tài sản & Mượn trả) -->
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                <!-- Biểu đồ thống kê trực quan (Tài sản, Đầu năm vs Cuối năm & Mượn trả) -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
-                        <h3 class="font-bold text-slate-900 text-sm mb-3"><i class="fa-solid fa-chart-pie text-primary-600 mr-1.5"></i>Cơ cấu tình trạng sử dụng tài sản</h3>
-                        <div class="relative h-64">
+                        <h3 class="font-bold text-slate-900 text-sm mb-3"><i class="fa-solid fa-chart-pie text-primary-600 mr-1.5"></i>Cơ cấu tình trạng hiện tại</h3>
+                        <div class="relative h-60">
                             <canvas id="chart-asset-status"></canvas>
                         </div>
                     </div>
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
-                        <h3 class="font-bold text-slate-900 text-sm mb-3"><i class="fa-solid fa-chart-column text-emerald-600 mr-1.5"></i>Thống kê số lượng thiết bị & Lượt mượn theo môn học</h3>
-                        <div class="relative h-64">
+                        <h3 class="font-bold text-slate-900 text-sm mb-3"><i class="fa-solid fa-scale-balanced text-indigo-600 mr-1.5"></i>So sánh tình trạng Đầu năm & Cuối năm</h3>
+                        <div class="relative h-60">
+                            <canvas id="chart-start-end-compare"></canvas>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
+                        <h3 class="font-bold text-slate-900 text-sm mb-3"><i class="fa-solid fa-chart-column text-emerald-600 mr-1.5"></i>SL thiết bị & Lượt mượn theo môn</h3>
+                        <div class="relative h-60">
                             <canvas id="chart-borrow-subject"></canvas>
                         </div>
+                    </div>
+                </div>
+
+                <!-- PHẦN THỐNG KÊ THIẾT BỊ CHUYÊN SÂU (THEO PHÒNG BAN/LỚP HỌC & ĐẦU NĂM - CUỐI NĂM) -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden mb-6">
+                    <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                                <i class="fa-solid fa-table-list text-primary-600"></i>
+                                Thống Kê Thiết Bị Theo Phòng Ban / Lớp Học & Biến Động Đầu Năm - Cuối Năm
+                            </h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Theo dõi tổng hợp số lượng, nguyên giá và so sánh chất lượng thiết bị đầu năm học với cuối năm học.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select id="stats-filter-source" onchange="renderEquipmentStatsTable()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white outline-none">
+                                <option value="ALL">Tất cả phân loại (TT39 + Trường)</option>
+                                <option value="TT39">Chỉ Thiết bị TT39</option>
+                                <option value="KHAC">Chỉ Trang thiết bị nhà trường</option>
+                            </select>
+                            <button type="button" onclick="exportEquipmentStatisticsExcel()"
+                                class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition">
+                                <i class="fa-solid fa-file-excel mr-1.5"></i>Xuất Excel Thống kê (.xlsx)
+                            </button>
+                        </div>
+                    </div>
+                    <div id="equipment-stats-table-wrap" class="overflow-x-auto">
+                        <!-- Render bằng renderEquipmentStatsTable() -->
                     </div>
                 </div>
 
@@ -3787,14 +4050,16 @@
                         </div>
                     </div>
 
-                    <!-- Thanh chọn 5 loại biểu mẫu Nhà nước -->
+                    <!-- Thanh chọn 7 loại biểu mẫu Nhà nước (Bổ sung Kê khai đầu năm & Báo cáo cuối năm) -->
                     <div class="p-4 border-b border-slate-200 bg-slate-50 flex flex-wrap gap-2">
                         ${[
-                            { id: 'tt39', label: '1. Rà soát TBDH tối thiểu (Thông tư 39)' },
-                            { id: 'kiemke', label: '2. Biên bản kiểm kê TSCĐ & CCDC (TT24/BTC)' },
+                            { id: 'tt39', label: '1. Rà soát TBDH tối thiểu (TT39)' },
+                            { id: 'kiemke', label: '2. Biên bản kiểm kê (TT24/BTC)' },
                             { id: 'bangiao', label: '3. Biên bản bàn giao tài sản' },
-                            { id: 'thanhly', label: '4. Biên bản đề nghị thanh lý tài sản công' },
-                            { id: 'muontra', label: '5. Sổ theo dõi mượn - trả thiết bị' }
+                            { id: 'thanhly', label: '4. Đề nghị thanh lý tài sản' },
+                            { id: 'muontra', label: '5. Sổ mượn - trả thiết bị' },
+                            { id: 'kekhai_daunam', label: '6. Kê khai CSVC đầu năm (Mẫu)' },
+                            { id: 'baocao_cuoinam', label: '7. Báo cáo CSVC cuối năm (Mẫu)' }
                         ].map(tab => `
                             <button onclick="STATE.activeFormTemplate='${tab.id}'; renderOfficialFormPreview()"
                                 id="form-tab-${tab.id}"
@@ -3803,6 +4068,9 @@
                             </button>
                         `).join('')}
                     </div>
+
+                    <!-- Vùng nhập nhanh thông tin Kê khai đầu năm / Báo cáo cuối năm (tự ẩn khi xem mẫu khác) -->
+                    <div id="yearly-form-editor" class="hidden p-4 sm:p-5 bg-blue-50/60 border-b border-blue-200/80"></div>
 
                     <!-- Vùng xem trước Biểu mẫu chuẩn hành chính Việt Nam -->
                     <div class="p-4 sm:p-8 bg-slate-100/70 overflow-x-auto">
@@ -3813,8 +4081,9 @@
                 </div>
             `;
 
-            // Vẽ 2 biểu đồ Chart.js
+            // Vẽ biểu đồ Chart.js & bảng thống kê thiết bị chuyên sâu
             initReportCharts();
+            renderEquipmentStatsTable();
             // Render biểu mẫu Nhà nước đang chọn
             renderOfficialFormPreview();
         }
@@ -3883,12 +4152,130 @@
                     }
                 });
             }
+
+            const ctx3 = document.getElementById('chart-start-end-compare');
+            if (ctx3) {
+                const startCounts = statusLabels.map(st => ASSETS.filter(a => (a.startYearStatus || a.status) === st).length);
+                const endCounts = statusLabels.map(st => ASSETS.filter(a => (a.endYearStatus || a.status) === st).length);
+                STATE.charts.startEnd = new Chart(ctx3, {
+                    type: 'bar',
+                    data: {
+                        labels: statusLabels,
+                        datasets: [
+                            { label: 'Đầu năm', data: startCounts, backgroundColor: '#6366f1', borderRadius: 5 },
+                            { label: 'Cuối năm', data: endCounts, backgroundColor: '#10b981', borderRadius: 5 }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: { y: { beginAtZero: true } },
+                        plugins: { legend: { position: 'top' } }
+                    }
+                });
+            }
+        }
+
+        function renderEquipmentStatsTable() {
+            const wrap = document.getElementById('equipment-stats-table-wrap');
+            if (!wrap) return;
+            const srcFilter = document.getElementById('stats-filter-source')?.value || 'ALL';
+            const pool = ASSETS.filter(a => srcFilter === 'ALL' ? true : a.sourceType === srcFilter);
+
+            const rowsHtml = DEPARTMENTS.map((d, idx) => {
+                const items = pool.filter(a => a.departmentId === d.id);
+                const totalQty = items.reduce((s, a) => s + a.quantity, 0);
+                const totalVal = items.reduce((s, a) => s + a.quantity * a.unitPrice, 0);
+                const startGood = items.filter(a => (a.startYearStatus || a.status) === 'Tốt').reduce((s, a) => s + a.quantity, 0);
+                const endGood = items.filter(a => (a.endYearStatus || a.status) === 'Tốt').reduce((s, a) => s + a.quantity, 0);
+                const endIssue = totalQty - endGood;
+                const diffGood = endGood - startGood;
+
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 text-center text-xs text-slate-500">${idx + 1}</td>
+                        <td class="py-3 px-4">
+                            <div class="font-semibold text-slate-900 text-xs sm:text-sm">${d.name}</div>
+                            <div class="text-[11px] text-slate-500">${d.code} • ${d.roomType || 'Phòng chức năng'} • ${d.manager}</div>
+                        </td>
+                        <td class="py-3 px-4 text-center font-semibold text-xs">${items.length}</td>
+                        <td class="py-3 px-4 text-center font-bold text-slate-900 text-xs">${totalQty}</td>
+                        <td class="py-3 px-4 text-center text-xs font-semibold text-indigo-700">${startGood}</td>
+                        <td class="py-3 px-4 text-center text-xs font-semibold text-emerald-700">${endGood}</td>
+                        <td class="py-3 px-4 text-center text-xs font-bold ${diffGood < 0 ? 'text-rose-600' : (diffGood > 0 ? 'text-emerald-600' : 'text-slate-500')}">
+                            ${diffGood > 0 ? '+' + diffGood : diffGood}
+                        </td>
+                        <td class="py-3 px-4 text-center text-xs font-semibold ${endIssue > 0 ? 'text-rose-600' : 'text-slate-400'}">${endIssue}</td>
+                        <td class="py-3 px-4 text-right font-semibold text-xs text-slate-800 whitespace-nowrap">${formatVND(totalVal)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            wrap.innerHTML = `
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-600 text-[11px] uppercase border-b border-slate-200">
+                            <th class="py-3 px-4 text-center">STT</th>
+                            <th class="py-3 px-4">Phòng ban / Lớp học</th>
+                            <th class="py-3 px-4 text-center">Danh mục</th>
+                            <th class="py-3 px-4 text-center">Tổng SL</th>
+                            <th class="py-3 px-4 text-center">Tốt đầu năm</th>
+                            <th class="py-3 px-4 text-center">Tốt cuối năm</th>
+                            <th class="py-3 px-4 text-center">Biến động</th>
+                            <th class="py-3 px-4 text-center">Hư hỏng / TL</th>
+                            <th class="py-3 px-4 text-right">Tổng nguyên giá</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">${rowsHtml}</tbody>
+                </table>
+            `;
+        }
+
+        function exportEquipmentStatisticsExcel() {
+            if (typeof XLSX === 'undefined') {
+                showToast("Thư viện Excel chưa sẵn sàng!", "error");
+                return;
+            }
+            const srcFilter = document.getElementById('stats-filter-source')?.value || 'ALL';
+            const pool = ASSETS.filter(a => srcFilter === 'ALL' ? true : a.sourceType === srcFilter);
+            const wb = XLSX.utils.book_new();
+
+            const roomStats = [
+                ["THỐNG KÊ THIẾT BỊ THEO PHÒNG BAN / LỚP HỌC (ĐẦU NĂM - CUỐI NĂM) - TRƯỜNG THPT GIA VIỄN B"],
+                [""],
+                ["STT", "Mã phòng", "Tên phòng / Lớp học", "Loại phòng", "Phụ trách", "Số danh mục", "Tổng SL", "Tốt đầu năm", "Tốt cuối năm", "Biến động", "Hư hỏng / Chờ TL", "Tổng nguyên giá (VNĐ)"],
+                ...DEPARTMENTS.map((d, idx) => {
+                    const items = pool.filter(a => a.departmentId === d.id);
+                    const totalQty = items.reduce((s, a) => s + a.quantity, 0);
+                    const totalVal = items.reduce((s, a) => s + a.quantity * a.unitPrice, 0);
+                    const startGood = items.filter(a => (a.startYearStatus || a.status) === 'Tốt').reduce((s, a) => s + a.quantity, 0);
+                    const endGood = items.filter(a => (a.endYearStatus || a.status) === 'Tốt').reduce((s, a) => s + a.quantity, 0);
+                    return [idx + 1, d.code, d.name, d.roomType || '', d.manager, items.length, totalQty, startGood, endGood, endGood - startGood, totalQty - endGood, totalVal];
+                })
+            ];
+            const ws1 = XLSX.utils.aoa_to_sheet(roomStats);
+            ws1['!cols'] = [{ wch: 6 }, { wch: 12 }, { wch: 34 }, { wch: 24 }, { wch: 22 }, { wch: 12 }, { wch: 10 }, { wch: 13 }, { wch: 13 }, { wch: 12 }, { wch: 16 }, { wch: 20 }];
+            XLSX.utils.book_append_sheet(wb, ws1, "Thong_Ke_Theo_Phong");
+
+            const detailStats = [
+                ["Mã TB", "Tên thiết bị", "Phân loại", "Môn học / Nhóm", "Mã phòng", "Tên phòng", "ĐVT", "Số lượng", "Tình trạng đầu năm", "Tình trạng cuối năm", "Tình trạng hiện tại", "Thành tiền (VNĐ)"],
+                ...pool.map(a => {
+                    const d = getDeptById(a.departmentId);
+                    return [a.code, a.name, a.sourceType, a.category, d.code, d.name, a.unit, a.quantity, a.startYearStatus || a.status, a.endYearStatus || a.status, a.status, a.quantity * a.unitPrice];
+                })
+            ];
+            const ws2 = XLSX.utils.aoa_to_sheet(detailStats);
+            ws2['!cols'] = [{ wch: 16 }, { wch: 42 }, { wch: 10 }, { wch: 24 }, { wch: 12 }, { wch: 32 }, { wch: 8 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }];
+            XLSX.utils.book_append_sheet(wb, ws2, "Chi_Tiet_DauNam_CuoiNam");
+
+            XLSX.writeFile(wb, "Thong_Ke_Thiet_Bi_DauNam_CuoiNam_THPT_Gia_Vien_B.xlsx");
+            showToast("Đã xuất file Excel Thống kê thiết bị (.xlsx) thành công!", "success");
         }
 
         function renderOfficialFormPreview() {
             const tpl = STATE.activeFormTemplate;
             // Cập nhật trạng thái nút tab
-            ['tt39', 'kiemke', 'bangiao', 'thanhly', 'muontra'].forEach(id => {
+            ['tt39', 'kiemke', 'bangiao', 'thanhly', 'muontra', 'kekhai_daunam', 'baocao_cuoinam'].forEach(id => {
                 const btn = document.getElementById(`form-tab-${id}`);
                 if (btn) {
                     btn.className = `px-3.5 py-2 rounded-xl text-xs font-semibold transition border ${tpl === id ? 'bg-primary-600 text-white border-primary-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'}`;
@@ -4148,6 +4535,414 @@
                     </table>
                     ${officialSignatures}
                 `;
+            } else if (tpl === 'kekhai_daunam') {
+                const y = YEARLY_CSVC_DATA;
+                const activeAssets = ASSETS.filter(a => a.status !== 'Đã thanh lý');
+                const tt39Assets = activeAssets.filter(a => a.sourceType === 'TT39');
+                const schoolAssets = activeAssets.filter(a => a.sourceType !== 'TT39');
+                const totalValue = activeAssets.reduce((s, a) => s + a.quantity * a.unitPrice, 0);
+
+                // Tổng hợp theo từng phòng ban
+                const roomRows = DEPARTMENTS.map((d, idx) => {
+                    const dAssets = activeAssets.filter(a => a.departmentId === d.id);
+                    const totalQty = dAssets.reduce((s, a) => s + a.quantity, 0);
+                    const goodQty = dAssets.filter(a => a.status === 'Tốt').reduce((s, a) => s + a.quantity, 0);
+                    const issueQty = totalQty - goodQty;
+                    return `
+                        <tr>
+                            <td style="text-align:center;">${idx + 1}</td>
+                            <td><b>${d.name}</b> (${d.code})</td>
+                            <td>${d.roomType || 'Phòng chức năng'}</td>
+                            <td style="text-align:center;">${dAssets.length}</td>
+                            <td style="text-align:center; font-weight:bold;">${totalQty}</td>
+                            <td style="text-align:center;">${goodQty}</td>
+                            <td style="text-align:center; color:${issueQty > 0 ? '#b91c1c' : '#111'};">${issueQty}</td>
+                            <td>${d.manager}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                // Danh sách thiết bị TT39 còn thiếu so với định mức đầu năm
+                const shortageList = tt39Assets.filter(a => a.quantity < a.minQuota);
+
+                preview.innerHTML = `
+                    ${officialHeader}
+                    <div style="text-align:right; font-size:11px; font-style:italic; margin-bottom:4px;">Mẫu số 01/KK-CSVC (Kê khai đầu năm học)</div>
+                    <div style="text-align:center; margin-bottom:14px;">
+                        <div style="font-weight:bold; font-size:15px;">BẢN KÊ KHAI CƠ SỞ VẬT CHẤT, THIẾT BỊ DẠY HỌC ĐẦU NĂM HỌC ${y.schoolYear}</div>
+                        <div style="font-style:italic; font-size:12px;">(Căn cứ Thông tư 39/2021/TT-BGDĐT và quy định kiểm kê tài sản công đầu năm học)</div>
+                    </div>
+
+                    <div style="font-weight:bold; margin:10px 0 6px;">I. THÔNG TIN CHUNG VỀ QUY MÔ NHÀ TRƯỜNG ĐẦU NĂM HỌC</div>
+                    <table style="margin-bottom:12px;">
+                        <tbody>
+                            <tr>
+                                <td style="width:28%;"><b>Năm học kê khai:</b></td>
+                                <td style="width:22%;">${y.schoolYear}</td>
+                                <td style="width:28%;"><b>Diện tích khuôn viên:</b></td>
+                                <td style="width:22%;">${y.campusArea}</td>
+                            </tr>
+                            <tr>
+                                <td><b>Tổng số lớp học:</b></td>
+                                <td>${y.totalClasses} lớp</td>
+                                <td><b>Tổng số học sinh:</b></td>
+                                <td>${y.totalStudents} học sinh</td>
+                            </tr>
+                            <tr>
+                                <td><b>Phòng học kiên cố / Bán KC:</b></td>
+                                <td>${y.solidClassrooms} kiên cố / ${y.semiSolidClassrooms} bán KC</td>
+                                <td><b>Phòng thực hành bộ môn:</b></td>
+                                <td>${y.labRooms} phòng</td>
+                            </tr>
+                            <tr>
+                                <td><b>Tổng danh mục TBDH TT39:</b></td>
+                                <td>${tt39Assets.length} danh mục</td>
+                                <td><b>Trang thiết bị nhà trường:</b></td>
+                                <td>${schoolAssets.length} danh mục</td>
+                            </tr>
+                            <tr>
+                                <td><b>Tổng nguyên giá tài sản hiện có:</b></td>
+                                <td colspan="3" style="font-weight:bold;">${totalValue.toLocaleString('vi-VN')} đồng</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div style="font-weight:bold; margin:12px 0 6px;">II. KÊ KHAI PHÂN BỔ CƠ SỞ VẬT CHẤT THEO PHÒNG HỌC & PHÒNG THỰC HÀNH BỘ MÔN</div>
+                    <table style="margin-bottom:12px;">
+                        <thead>
+                            <tr style="background:#f3f4f6;">
+                                <th>STT</th>
+                                <th>Tên phòng / Phòng bộ môn</th>
+                                <th>Loại phòng</th>
+                                <th>Số danh mục</th>
+                                <th>Tổng SL</th>
+                                <th>Dùng tốt</th>
+                                <th>Hư hỏng/Chờ TL</th>
+                                <th>Người phụ trách</th>
+                            </tr>
+                        </thead>
+                        <tbody>${roomRows}</tbody>
+                    </table>
+
+                    <div style="font-weight:bold; margin:12px 0 6px;">III. NHU CẦU BỔ SUNG THIẾT BỊ DẠY HỌC TỐI THIỂU (THÔNG TƯ 39) ĐẦU NĂM HỌC</div>
+                    <table style="margin-bottom:12px;">
+                        <thead>
+                            <tr style="background:#f3f4f6;">
+                                <th>STT</th>
+                                <th>Mã TB</th>
+                                <th>Môn học</th>
+                                <th>Tên thiết bị còn thiếu so với định mức</th>
+                                <th>Định mức</th>
+                                <th>Hiện có</th>
+                                <th>Cần bổ sung</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${shortageList.length === 0 ? `
+                                <tr><td colspan="7" style="text-align:center; font-style:italic;">100% danh mục thiết bị dạy học tối thiểu đã đạt định mức Thông tư 39/2021/TT-BGDĐT.</td></tr>
+                            ` : shortageList.map((a, i) => `
+                                <tr>
+                                    <td style="text-align:center;">${i + 1}</td>
+                                    <td>${a.code}</td>
+                                    <td>${a.category}</td>
+                                    <td>${a.name}</td>
+                                    <td style="text-align:center;">${a.minQuota}</td>
+                                    <td style="text-align:center;">${a.quantity}</td>
+                                    <td style="text-align:center; font-weight:bold; color:#b91c1c;">${a.minQuota - a.quantity} ${a.unit}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+
+                    <div style="font-weight:bold; margin:10px 0 4px;">IV. ĐÁNH GIÁ CHUNG & KIẾN NGHỊ ĐẦU NĂM HỌC</div>
+                    <p style="margin:4px 0;"><b>1. Tình hình chuẩn bị CSVC đầu năm:</b> ${y.startYearNote}</p>
+                    <p style="margin:4px 0;"><b>2. Đề xuất, kiến nghị mua sắm/sửa chữa:</b> ${y.startYearProposal}</p>
+
+                    ${officialSignatures}
+                `;
+            } else if (tpl === 'baocao_cuoinam') {
+                const y = YEARLY_CSVC_DATA;
+                const activeAssets = ASSETS.filter(a => a.status !== 'Đã thanh lý');
+                const liquidatedAssets = ASSETS.filter(a => a.status === 'Đã thanh lý');
+                const tt39Assets = activeAssets.filter(a => a.sourceType === 'TT39');
+                const tt39Compliant = tt39Assets.filter(a => a.quantity >= a.minQuota).length;
+                const tt39Rate = tt39Assets.length ? Math.round((tt39Compliant / tt39Assets.length) * 100) : 100;
+
+                const goodCount = activeAssets.filter(a => a.status === 'Tốt').length;
+                const lightIssue = activeAssets.filter(a => a.status === 'Hư hỏng nhẹ').length;
+                const heavyIssue = activeAssets.filter(a => a.status === 'Hư hỏng nặng').length;
+                const waitLiq = activeAssets.filter(a => a.status === 'Chờ thanh lý').length;
+
+                const totalOriginal = activeAssets.reduce((s, a) => s + a.quantity * a.unitPrice, 0);
+                const newInYear = activeAssets.filter(a => a.year >= 2026);
+                const newInYearValue = newInYear.reduce((s, a) => s + a.quantity * a.unitPrice, 0);
+                const totalQRScans = ASSETS.reduce((s, a) => s + (a.inspectionLogs || []).length, 0);
+
+                // Tổng hợp theo từng môn học / nhóm thiết bị
+                const allCats = [...TT39_SUBJECTS, ...OTHER_CATEGORIES];
+                const catRows = allCats.map((cat, idx) => {
+                    const items = activeAssets.filter(a => a.category === cat);
+                    if (items.length === 0) return '';
+                    const qty = items.reduce((s, a) => s + a.quantity, 0);
+                    const val = items.reduce((s, a) => s + a.quantity * a.unitPrice, 0);
+                    const good = items.filter(a => a.status === 'Tốt').length;
+                    const bad = items.length - good;
+                    return `
+                        <tr>
+                            <td style="text-align:center;">${idx + 1}</td>
+                            <td>${cat}</td>
+                            <td style="text-align:center;">${items.length}</td>
+                            <td style="text-align:center; font-weight:bold;">${qty}</td>
+                            <td style="text-align:center;">${good}</td>
+                            <td style="text-align:center; color:${bad > 0 ? '#b91c1c' : '#111'};">${bad}</td>
+                            <td style="text-align:right;">${val.toLocaleString('vi-VN')}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                preview.innerHTML = `
+                    ${officialHeader}
+                    <div style="text-align:right; font-size:11px; font-style:italic; margin-bottom:4px;">Mẫu số 02/BC-CSVC (Báo cáo tổng kết cuối năm học)</div>
+                    <div style="text-align:center; margin-bottom:14px;">
+                        <div style="font-weight:bold; font-size:15px;">BÁO CÁO TỔNG KẾT CÔNG TÁC QUẢN LÝ CƠ SỞ VẬT CHẤT CUỐI NĂM HỌC ${y.schoolYear}</div>
+                        <div style="font-style:italic; font-size:12px;">(Kính gửi: Sở Giáo dục và Đào tạo tỉnh Ninh Bình)</div>
+                    </div>
+
+                    <div style="font-weight:bold; margin:10px 0 6px;">I. TỔNG HỢP BIẾN ĐỘNG & HIỆN TRẠNG TÀI SẢN CUỐI NĂM HỌC</div>
+                    <table style="margin-bottom:12px;">
+                        <tbody>
+                            <tr>
+                                <td style="width:34%;"><b>Tổng số danh mục tài sản đang quản lý:</b></td>
+                                <td style="width:16%; text-align:center; font-weight:bold;">${activeAssets.length}</td>
+                                <td style="width:34%;"><b>Tổng nguyên giá cuối năm:</b></td>
+                                <td style="width:16%; text-align:right; font-weight:bold;">${totalOriginal.toLocaleString('vi-VN')} đ</td>
+                            </tr>
+                            <tr>
+                                <td><b>Tài sản tăng mới trong năm học:</b></td>
+                                <td style="text-align:center;">${newInYear.length} danh mục</td>
+                                <td><b>Giá trị tăng mới trong năm:</b></td>
+                                <td style="text-align:right;">${newInYearValue.toLocaleString('vi-VN')} đ</td>
+                            </tr>
+                            <tr>
+                                <td><b>Tài sản đã thanh lý / Chờ thanh lý:</b></td>
+                                <td style="text-align:center;">${liquidatedAssets.length} đã TL / ${waitLiq} chờ TL</td>
+                                <td><b>Tỷ lệ đạt chuẩn TT39 THPT:</b></td>
+                                <td style="text-align:right; font-weight:bold;">${tt39Rate}% (${tt39Compliant}/${tt39Assets.length})</td>
+                            </tr>
+                            <tr>
+                                <td><b>Phân loại chất lượng cuối năm:</b></td>
+                                <td colspan="3">Tốt: <b>${goodCount}</b> • Hư hỏng nhẹ: <b>${lightIssue}</b> • Hư hỏng nặng: <b>${heavyIssue}</b> • Chờ thanh lý: <b>${waitLiq}</b></td>
+                            </tr>
+                            <tr>
+                                <td><b>Hiệu quả khai thác & Kiểm kê QR:</b></td>
+                                <td colspan="3">Tổng lượt mượn/trả TBDH: <b>${BORROW_RECORDS.length}</b> lượt • Biên bản bàn giao: <b>${HANDOVER_RECORDS.length}</b> • Lượt quét QR kiểm tra từ xa: <b>${totalQRScans}</b> lượt</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div style="font-weight:bold; margin:12px 0 6px;">II. THỐNG KÊ HIỆN TRẠNG THIẾT BỊ THEO MÔN HỌC & NHÓM TRANG THIẾT BỊ CUỐI NĂM</div>
+                    <table style="margin-bottom:12px;">
+                        <thead>
+                            <tr style="background:#f3f4f6;">
+                                <th>STT</th>
+                                <th>Môn học / Nhóm thiết bị</th>
+                                <th>Số danh mục</th>
+                                <th>Tổng SL</th>
+                                <th>Số DM tốt</th>
+                                <th>Cần sửa/TL</th>
+                                <th>Tổng nguyên giá (đ)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${catRows}
+                            <tr style="font-weight:bold; background:#f9fafb;">
+                                <td colspan="2" style="text-align:center;">TỔNG CỘNG TOÀN TRƯỜNG</td>
+                                <td style="text-align:center;">${activeAssets.length}</td>
+                                <td style="text-align:center;">${activeAssets.reduce((s, a) => s + a.quantity, 0)}</td>
+                                <td style="text-align:center;">${goodCount}</td>
+                                <td style="text-align:center;">${activeAssets.length - goodCount}</td>
+                                <td style="text-align:right;">${totalOriginal.toLocaleString('vi-VN')}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div style="font-weight:bold; margin:10px 0 4px;">III. ĐÁNH GIÁ KẾT QUẢ THỰC HIỆN & KIẾN NGHỊ NĂM HỌC TIẾP THEO</div>
+                    <p style="margin:4px 0;"><b>1. Đánh giá công tác quản lý, sử dụng CSVC trong năm học:</b> ${y.endYearEvaluation}</p>
+                    <p style="margin:4px 0;"><b>2. Kiến nghị, đề xuất thanh lý & đầu tư năm học tới:</b> ${y.endYearProposal}</p>
+
+                    ${officialSignatures}
+                `;
+            }
+
+            // Hiển thị / ẩn khung chỉnh sửa nhanh cho 2 mẫu Kê khai đầu năm & Báo cáo cuối năm
+            renderYearlyFormEditor(tpl);
+        }
+
+        function renderYearlyFormEditor(tpl) {
+            const editor = document.getElementById('yearly-form-editor');
+            if (!editor) return;
+            if (tpl !== 'kekhai_daunam' && tpl !== 'baocao_cuoinam') {
+                editor.classList.add('hidden');
+                editor.innerHTML = '';
+                return;
+            }
+
+            const y = YEARLY_CSVC_DATA;
+            const isStart = tpl === 'kekhai_daunam';
+            editor.classList.remove('hidden');
+            editor.innerHTML = `
+                <form onsubmit="saveYearlyCSVCForm(event, '${tpl}')" class="space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="text-xs font-bold text-primary-900 flex items-center gap-2">
+                            <i class="fa-solid fa-pen-to-square text-primary-600"></i>
+                            ${isStart ? 'Cập nhật thông tin Kê khai CSVC đầu năm học' : 'Cập nhật nội dung Báo cáo tổng kết CSVC cuối năm học'}
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="exportYearlyReportExcel('${tpl}')"
+                                class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition">
+                                <i class="fa-solid fa-file-excel mr-1"></i>Xuất Excel (.xlsx) theo mẫu
+                            </button>
+                            <button type="submit"
+                                class="px-3.5 py-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold shadow-2xs transition">
+                                <i class="fa-solid fa-floppy-disk mr-1"></i>Lưu & Cập nhật mẫu
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Năm học</label>
+                            <input type="text" id="yc-schoolYear" value="${y.schoolYear}" required
+                                class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold outline-none focus:ring-2 focus:ring-primary-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tổng số lớp</label>
+                            <input type="number" id="yc-totalClasses" value="${y.totalClasses}" min="1" required
+                                class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs outline-none focus:ring-2 focus:ring-primary-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tổng số HS</label>
+                            <input type="number" id="yc-totalStudents" value="${y.totalStudents}" min="1" required
+                                class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs outline-none focus:ring-2 focus:ring-primary-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Phòng kiên cố</label>
+                            <input type="number" id="yc-solidClassrooms" value="${y.solidClassrooms}" min="0" required
+                                class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs outline-none focus:ring-2 focus:ring-primary-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Phòng TH bộ môn</label>
+                            <input type="number" id="yc-labRooms" value="${y.labRooms}" min="0" required
+                                class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs outline-none focus:ring-2 focus:ring-primary-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Diện tích khuôn viên</label>
+                            <input type="text" id="yc-campusArea" value="${y.campusArea}" required
+                                class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs outline-none focus:ring-2 focus:ring-primary-500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">
+                                ${isStart ? 'Đánh giá tình hình chuẩn bị CSVC đầu năm' : 'Đánh giá kết quả quản lý, sử dụng CSVC cuối năm'}
+                            </label>
+                            <textarea id="yc-note" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs outline-none focus:ring-2 focus:ring-primary-500">${isStart ? y.startYearNote : y.endYearEvaluation}</textarea>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">
+                                ${isStart ? 'Đề xuất mua sắm / sửa chữa đầu năm' : 'Kiến nghị thanh lý & đầu tư năm học tới'}
+                            </label>
+                            <textarea id="yc-proposal" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs outline-none focus:ring-2 focus:ring-primary-500">${isStart ? y.startYearProposal : y.endYearProposal}</textarea>
+                        </div>
+                    </div>
+                </form>
+            `;
+        }
+
+        function saveYearlyCSVCForm(e, tpl) {
+            e.preventDefault();
+            YEARLY_CSVC_DATA.schoolYear = document.getElementById('yc-schoolYear').value.trim();
+            YEARLY_CSVC_DATA.totalClasses = parseInt(document.getElementById('yc-totalClasses').value, 10) || 0;
+            YEARLY_CSVC_DATA.totalStudents = parseInt(document.getElementById('yc-totalStudents').value, 10) || 0;
+            YEARLY_CSVC_DATA.solidClassrooms = parseInt(document.getElementById('yc-solidClassrooms').value, 10) || 0;
+            YEARLY_CSVC_DATA.labRooms = parseInt(document.getElementById('yc-labRooms').value, 10) || 0;
+            YEARLY_CSVC_DATA.campusArea = document.getElementById('yc-campusArea').value.trim();
+
+            if (tpl === 'kekhai_daunam') {
+                YEARLY_CSVC_DATA.startYearNote = document.getElementById('yc-note').value.trim();
+                YEARLY_CSVC_DATA.startYearProposal = document.getElementById('yc-proposal').value.trim();
+            } else {
+                YEARLY_CSVC_DATA.endYearEvaluation = document.getElementById('yc-note').value.trim();
+                YEARLY_CSVC_DATA.endYearProposal = document.getElementById('yc-proposal').value.trim();
+            }
+
+            saveYearlyCSVCDataToStorage();
+            renderOfficialFormPreview();
+            showToast(tpl === 'kekhai_daunam' ? "Đã lưu bản Kê khai CSVC đầu năm học!" : "Đã lưu Báo cáo CSVC cuối năm học!", "success");
+        }
+
+        function exportYearlyReportExcel(tpl) {
+            if (typeof XLSX === 'undefined') {
+                showToast("Thư viện Excel chưa sẵn sàng!", "error");
+                return;
+            }
+            const y = YEARLY_CSVC_DATA;
+            const activeAssets = ASSETS.filter(a => a.status !== 'Đã thanh lý');
+            const wb = XLSX.utils.book_new();
+
+            if (tpl === 'kekhai_daunam') {
+                const summaryRows = [
+                    ["SỞ GIÁO DỤC VÀ ĐÀO TẠO TỈNH NINH BÌNH - TRƯỜNG THPT GIA VIỄN B"],
+                    [`BẢN KÊ KHAI CƠ SỞ VẬT CHẤT, THIẾT BỊ DẠY HỌC ĐẦU NĂM HỌC ${y.schoolYear}`],
+                    [""],
+                    ["Năm học", y.schoolYear, "Diện tích khuôn viên", y.campusArea],
+                    ["Tổng số lớp", y.totalClasses, "Tổng số học sinh", y.totalStudents],
+                    ["Phòng học kiên cố", y.solidClassrooms, "Phòng thực hành bộ môn", y.labRooms],
+                    ["Đánh giá đầu năm", y.startYearNote],
+                    ["Đề xuất đầu năm", y.startYearProposal],
+                    [""],
+                    ["STT", "Mã phòng", "Tên phòng / Phòng bộ môn", "Loại phòng", "Số danh mục", "Tổng SL", "Dùng tốt", "Hư hỏng/Chờ TL", "Người phụ trách"],
+                    ...DEPARTMENTS.map((d, idx) => {
+                        const dAssets = activeAssets.filter(a => a.departmentId === d.id);
+                        const totalQty = dAssets.reduce((s, a) => s + a.quantity, 0);
+                        const goodQty = dAssets.filter(a => a.status === 'Tốt').reduce((s, a) => s + a.quantity, 0);
+                        return [idx + 1, d.code, d.name, d.roomType || '', dAssets.length, totalQty, goodQty, totalQty - goodQty, d.manager];
+                    })
+                ];
+                const ws1 = XLSX.utils.aoa_to_sheet(summaryRows);
+                ws1['!cols'] = [{ wch: 6 }, { wch: 12 }, { wch: 36 }, { wch: 24 }, { wch: 14 }, { wch: 10 }, { wch: 12 }, { wch: 16 }, { wch: 22 }];
+                XLSX.utils.book_append_sheet(wb, ws1, "Ke_Khai_Dau_Nam");
+                XLSX.writeFile(wb, `Ke_Khai_CSVC_Dau_Nam_${y.schoolYear.replace(/\s+/g, '')}_THPT_Gia_Vien_B.xlsx`);
+                showToast("Đã xuất file Excel Kê khai CSVC đầu năm (.xlsx)!", "success");
+            } else {
+                const allCats = [...TT39_SUBJECTS, ...OTHER_CATEGORIES];
+                const catRows = allCats.map(cat => {
+                    const items = activeAssets.filter(a => a.category === cat);
+                    if (!items.length) return null;
+                    const qty = items.reduce((s, a) => s + a.quantity, 0);
+                    const val = items.reduce((s, a) => s + a.quantity * a.unitPrice, 0);
+                    const good = items.filter(a => a.status === 'Tốt').length;
+                    return [cat, items.length, qty, good, items.length - good, val];
+                }).filter(Boolean);
+
+                const reportRows = [
+                    ["SỞ GIÁO DỤC VÀ ĐÀO TẠO TỈNH NINH BÌNH - TRƯỜNG THPT GIA VIỄN B"],
+                    [`BÁO CÁO TỔNG KẾT CƠ SỞ VẬT CHẤT CUỐI NĂM HỌC ${y.schoolYear}`],
+                    [""],
+                    ["Tổng danh mục quản lý", activeAssets.length, "Tổng nguyên giá (VNĐ)", activeAssets.reduce((s, a) => s + a.quantity * a.unitPrice, 0)],
+                    ["Tổng lượt mượn/trả", BORROW_RECORDS.length, "Số biên bản bàn giao", HANDOVER_RECORDS.length],
+                    ["Đánh giá cuối năm", y.endYearEvaluation],
+                    ["Kiến nghị năm học tới", y.endYearProposal],
+                    [""],
+                    ["Môn học / Nhóm thiết bị", "Số danh mục", "Tổng SL", "Số DM tốt", "Cần sửa/TL", "Tổng nguyên giá (VNĐ)"],
+                    ...catRows
+                ];
+                const ws2 = XLSX.utils.aoa_to_sheet(reportRows);
+                ws2['!cols'] = [{ wch: 36 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 22 }];
+                XLSX.utils.book_append_sheet(wb, ws2, "Bao_Cao_Cuoi_Nam");
+                XLSX.writeFile(wb, `Bao_Cao_CSVC_Cuoi_Nam_${y.schoolYear.replace(/\s+/g, '')}_THPT_Gia_Vien_B.xlsx`);
+                showToast("Đã xuất file Excel Báo cáo CSVC cuối năm (.xlsx)!", "success");
             }
         }
 
@@ -4949,15 +5744,20 @@
             ];
         }
 
-        function buildAssetSheetData(subjectFilter = 'ALL') {
+        function buildAssetSheetData(subjectFilter = 'ALL', deptIdFilter = 'ALL') {
             const headers = [
                 "Ma_TB", "Phan_Loai", "Mon_Hoc_Nhom", "Ma_TT39", "Ten_Thiet_Bi",
                 "DVT", "Dinh_Muc_TT39", "So_Luong", "Nguyen_Gia", "Nam_SD",
-                "Nguon_Von", "Ma_Phong_Ban", "Nguoi_Phu_Trach", "Tinh_Trang", "Thong_So_Ky_Thuat"
+                "Nguon_Von", "Ma_Phong_Ban", "Nguoi_Phu_Trach",
+                "Tinh_Trang_Dau_Nam", "Tinh_Trang_Cuoi_Nam", "Tinh_Trang", "Thong_So_Ky_Thuat"
             ];
-            const sourceAssets = subjectFilter && subjectFilter !== 'ALL'
-                ? ASSETS.filter(a => a.category === subjectFilter)
-                : ASSETS;
+            let sourceAssets = ASSETS;
+            if (subjectFilter && subjectFilter !== 'ALL') {
+                sourceAssets = sourceAssets.filter(a => a.category === subjectFilter);
+            }
+            if (deptIdFilter && deptIdFilter !== 'ALL') {
+                sourceAssets = sourceAssets.filter(a => a.departmentId === deptIdFilter);
+            }
 
             const rows = sourceAssets.map(a => [
                 a.code,
@@ -4973,6 +5773,8 @@
                 a.origin,
                 getDeptById(a.departmentId).code,
                 a.custodian,
+                a.startYearStatus || a.status,
+                a.endYearStatus || a.status,
                 a.status,
                 a.specs || ""
             ]);
@@ -4980,9 +5782,47 @@
         }
 
         function buildDepartmentSheetData() {
-            const headers = ["Ma_Phong_Ban", "Ten_Phong_Ban", "Vi_Tri", "Nguoi_Phu_Trach", "SDT_Lien_He"];
-            const rows = DEPARTMENTS.map(d => [d.code, d.name, d.area, d.manager, d.phone]);
+            const headers = ["Ma_Phong_Ban", "Ten_Phong_Ban", "Loai_Phong", "Mon_Chuyen_Trach", "Vi_Tri", "Nguoi_Phu_Trach", "SDT_Lien_He"];
+            const rows = DEPARTMENTS.map(d => [
+                d.code,
+                d.name,
+                d.roomType || "Phòng học văn hóa",
+                d.subject || "Thiết bị dùng chung",
+                d.area,
+                d.manager,
+                d.phone
+            ]);
             return [headers, ...rows];
+        }
+
+        // Tải file Excel mẫu kê khai thiết bị trong từng phòng ban / lớp học (kèm Tình trạng đầu năm & cuối năm)
+        function downloadRoomEquipmentExcelTemplate(deptId = 'ALL') {
+            if (typeof XLSX === 'undefined') {
+                showToast("Thư viện Excel chưa sẵn sàng. Vui lòng kiểm tra kết nối mạng!", "error");
+                return;
+            }
+            const dept = deptId && deptId !== 'ALL' ? getDeptById(deptId) : null;
+            const wb = XLSX.utils.book_new();
+
+            const wsAssets = XLSX.utils.aoa_to_sheet(buildAssetSheetData('ALL', deptId));
+            wsAssets['!cols'] = [
+                { wch: 16 }, { wch: 10 }, { wch: 24 }, { wch: 12 }, { wch: 46 },
+                { wch: 10 }, { wch: 14 }, { wch: 11 }, { wch: 14 }, { wch: 10 },
+                { wch: 22 }, { wch: 14 }, { wch: 22 }, { wch: 18 }, { wch: 18 }, { wch: 15 }, { wch: 40 }
+            ];
+            XLSX.utils.book_append_sheet(wb, wsAssets, "Ke_Khai_Thiet_Bi_Phong");
+
+            const wsDepts = XLSX.utils.aoa_to_sheet(buildDepartmentSheetData());
+            wsDepts['!cols'] = [{ wch: 14 }, { wch: 34 }, { wch: 24 }, { wch: 22 }, { wch: 18 }, { wch: 22 }, { wch: 15 }];
+            XLSX.utils.book_append_sheet(wb, wsDepts, "Phong_Ban");
+
+            const wsGuide = XLSX.utils.aoa_to_sheet(getInstructionSheetRows());
+            wsGuide['!cols'] = [{ wch: 38 }, { wch: 32 }, { wch: 42 }];
+            XLSX.utils.book_append_sheet(wb, wsGuide, "Huong_Dan");
+
+            const suffix = dept ? `_${dept.code}` : '_TatCaPhong';
+            XLSX.writeFile(wb, `Mau_Ke_Khai_Thiet_Bi_Phong${suffix}_THPT_Gia_Vien_B.xlsx`);
+            showToast(`Đã tải file Excel mẫu kê khai thiết bị${dept ? ' cho ' + dept.name : ' toàn trường'} (có cột Đầu năm & Cuối năm)!`, "success");
         }
 
         function downloadAssetExcelTemplate(subjectFilter = 'ALL') {
@@ -5031,9 +5871,11 @@
             showToast("Đã tải xuống file Excel mẫu Danh mục Phòng ban (.xlsx)!", "success");
         }
 
-        function openExcelImportModal(defaultType = 'assets') {
+        function openExcelImportModal(defaultType = 'assets', defaultDeptId = 'ALL') {
+            const normalizedTarget = defaultType === 'room_assets' ? 'assets' : defaultType;
             STATE.excelImportState = {
-                target: defaultType, // 'assets' | 'departments' | 'both'
+                target: normalizedTarget, // 'assets' | 'departments' | 'both'
+                defaultDeptId: defaultDeptId || 'ALL',
                 mode: 'upsert', // 'upsert' | 'insert_only'
                 parsedAssets: [],
                 parsedDepts: [],
@@ -5173,6 +6015,8 @@
                             parsedDepts.push({
                                 code,
                                 name,
+                                roomType: String(m.loai_phong || m.loai || (name.toLowerCase().includes('lớp') ? "Phòng học văn hóa" : "Phòng thực hành bộ môn")).trim(),
+                                subject: String(m.mon_chuyen_trach || m.mon_hoc || m.khoi_lop || "Thiết bị dùng chung").trim(),
                                 area: String(m.vi_tri || m.day_nha || m.khu_vuc || "Khu nhà học").trim(),
                                 manager: String(m.nguoi_phu_trach || m.phu_trach || "Phạm Quốc Khánh").trim(),
                                 phone: String(m.sdt_lien_he || m.sdt || m.so_dien_thoai || "0901234567").trim()
@@ -5191,9 +6035,17 @@
                             const rawSource = String(m.phan_loai || m.loai || "TT39").trim().toUpperCase();
                             const sourceType = (rawSource.includes("KHAC") || rawSource.includes("NGOAI")) ? "KHAC" : "TT39";
                             const category = String(m.mon_hoc_nhom || m.mon_hoc || m.nhom_thiet_bi || (sourceType === 'TT39' ? "Thiết bị dùng chung" : "Thiết bị CNTT & Văn phòng")).trim();
-                            const statusRaw = String(m.tinh_trang || m.trang_thai || "Tốt").trim();
                             const validStatuses = ["Tốt", "Hư hỏng nhẹ", "Hư hỏng nặng", "Chờ thanh lý", "Đã thanh lý"];
-                            const status = validStatuses.find(s => s.toLowerCase() === statusRaw.toLowerCase()) || "Tốt";
+                            const normalizeStatus = (val, fallback = "Tốt") => {
+                                const s = String(val || "").trim();
+                                return validStatuses.find(v => v.toLowerCase() === s.toLowerCase()) || fallback;
+                            };
+                            const startYearStatus = normalizeStatus(m.tinh_trang_dau_nam || m.dau_nam || m.tinh_trang || "Tốt", "Tốt");
+                            const endYearStatus = normalizeStatus(m.tinh_trang_cuoi_nam || m.cuoi_nam || m.tinh_trang || startYearStatus, startYearStatus);
+                            const status = normalizeStatus(m.tinh_trang || m.trang_thai || endYearStatus, endYearStatus);
+                            const fallbackDeptCode = (STATE.excelImportState && STATE.excelImportState.defaultDeptId && STATE.excelImportState.defaultDeptId !== 'ALL')
+                                ? getDeptById(STATE.excelImportState.defaultDeptId).code
+                                : "KHO-TB";
 
                             parsedAssets.push({
                                 code,
@@ -5207,8 +6059,10 @@
                                 unitPrice: Math.max(0, parseInt(String(m.nguyen_gia || m.don_gia || 0).replace(/[^0-9]/g, ''), 10) || 0),
                                 year: parseInt(m.nam_sd || m.nam_su_dung || 2026, 10) || 2026,
                                 origin: String(m.nguon_von || "Ngân sách Nhà nước").trim(),
-                                deptCode: String(m.ma_phong_ban || m.phong_ban || "KHO-TB").trim(),
+                                deptCode: String(m.ma_phong_ban || m.phong_ban || fallbackDeptCode).trim(),
                                 custodian: String(m.nguoi_phu_trach || m.nguoi_giu || "").trim(),
+                                startYearStatus,
+                                endYearStatus,
                                 status,
                                 specs: String(m.thong_so_ky_thuat || m.mo_ta || m.quy_cach || "").trim()
                             });
@@ -5358,6 +6212,8 @@
                     if (existing) {
                         if (st.mode === 'upsert') {
                             existing.name = d.name;
+                            existing.roomType = d.roomType || existing.roomType || "Phòng học văn hóa";
+                            existing.subject = d.subject || existing.subject || "Thiết bị dùng chung";
                             existing.area = d.area;
                             existing.manager = d.manager;
                             existing.phone = d.phone;
@@ -5369,6 +6225,8 @@
                             id: newId,
                             code: d.code,
                             name: d.name,
+                            roomType: d.roomType || "Phòng học văn hóa",
+                            subject: d.subject || "Thiết bị dùng chung",
                             area: d.area,
                             manager: d.manager,
                             phone: d.phone
@@ -5408,6 +6266,8 @@
                             existing.origin = a.origin;
                             existing.departmentId = deptId;
                             existing.custodian = custodian;
+                            existing.startYearStatus = a.startYearStatus || existing.startYearStatus || a.status;
+                            existing.endYearStatus = a.endYearStatus || a.status;
                             existing.status = a.status;
                             existing.specs = a.specs;
                             assetUpdated++;
@@ -5458,15 +6318,415 @@
 
         /**
          * =====================================================================
+         * PHẦN 16: KẾT NỐI & ĐỒNG BỘ DỮ LIỆU THỜI GIAN THỰC VỚI FIREBASE
+         * =====================================================================
+         */
+        const FIREBASE_CONFIG_STORAGE_KEY = "csvc_thpt_giavienb_firebase_cfg_v1";
+
+        const FIREBASE_STATE = {
+            config: null,
+            rootPath: "csvc_thpt_giavienb",
+            autoSync: true,
+            connected: false,
+            app: null,
+            db: null,
+            listenerRef: null,
+            isApplyingRemote: false,
+            lastSyncTime: null
+        };
+
+        function loadFirebaseConfigFromStorage() {
+            try {
+                const raw = localStorage.getItem(FIREBASE_CONFIG_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && parsed.config && parsed.config.databaseURL) {
+                        FIREBASE_STATE.config = parsed.config;
+                        FIREBASE_STATE.rootPath = parsed.rootPath || "csvc_thpt_giavienb";
+                        FIREBASE_STATE.autoSync = parsed.autoSync !== false;
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function saveFirebaseConfigToStorage() {
+            try {
+                localStorage.setItem(FIREBASE_CONFIG_STORAGE_KEY, JSON.stringify({
+                    config: FIREBASE_STATE.config,
+                    rootPath: FIREBASE_STATE.rootPath,
+                    autoSync: FIREBASE_STATE.autoSync
+                }));
+            } catch (e) {}
+        }
+
+        function updateFirebaseStatusUI(status, detailText = "") {
+            const footerEl = document.getElementById('firebase-footer-status');
+            if (footerEl) {
+                if (status === 'connected') {
+                    footerEl.className = "inline-flex items-center gap-1.5 text-emerald-600 font-semibold";
+                    footerEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Firebase Realtime: Đã đồng bộ${detailText ? ' (' + detailText + ')' : ''}`;
+                } else if (status === 'connecting') {
+                    footerEl.className = "inline-flex items-center gap-1.5 text-blue-600 font-medium";
+                    footerEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-blue-500 animate-ping"></span> Đang kết nối Firebase...`;
+                } else if (status === 'error') {
+                    footerEl.className = "inline-flex items-center gap-1.5 text-rose-600 font-medium";
+                    footerEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> Lỗi kết nối Firebase${detailText ? ': ' + detailText : ''}`;
+                } else {
+                    footerEl.className = "inline-flex items-center gap-1.5 text-slate-600 font-medium";
+                    footerEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> Lưu cục bộ (Chưa kết nối Firebase)`;
+                }
+            }
+
+            const badge = document.getElementById('settings-fb-badge');
+            if (badge) {
+                if (status === 'connected') {
+                    badge.className = "px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-400 text-slate-950";
+                    badge.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i>Đã kết nối Realtime';
+                } else {
+                    badge.className = "px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-950/35 text-white border border-white/25";
+                    badge.innerHTML = '<i class="fa-solid fa-plug-circle-xmark mr-1"></i>Chưa kết nối';
+                }
+            }
+        }
+
+        function getFormattedFirebaseConfigForTextarea() {
+            if (!FIREBASE_STATE.config) return '';
+            const c = FIREBASE_STATE.config;
+            const cleanObj = {};
+            ['apiKey', 'authDomain', 'databaseURL', 'projectId', 'storageBucket', 'messagingSenderId', 'appId', 'measurementId'].forEach(k => {
+                if (c[k]) cleanObj[k] = c[k];
+            });
+            return `const firebaseConfig = ${JSON.stringify(cleanObj, null, 2)};`;
+        }
+
+        function extractFirebaseConfigFromCode(rawCode) {
+            const raw = String(rawCode || '').trim();
+            if (!raw) return null;
+
+            const extract = (key) => {
+                const re = new RegExp(`["']?${key}["']?\\s*:\\s*["']([^"']+)["']`);
+                const m = raw.match(re);
+                return m ? m[1].trim() : '';
+            };
+
+            const config = {};
+            const keys = ['apiKey', 'authDomain', 'databaseURL', 'projectId', 'storageBucket', 'messagingSenderId', 'appId', 'measurementId'];
+            keys.forEach(k => {
+                const val = extract(k);
+                if (val) config[k] = val;
+            });
+
+            // Nếu người dùng chỉ dán trực tiếp 1 URL Realtime Database
+            if (!config.databaseURL && /^https?:\/\/.+firebaseio\.com|^https?:\/\/.+firebasedatabase\.app/i.test(raw)) {
+                config.databaseURL = raw.replace(/\/+$/, '');
+            }
+
+            // Tự suy ra databaseURL mặc định nếu trong đoạn mã chỉ có projectId
+            if (!config.databaseURL && config.projectId) {
+                config.databaseURL = `https://${config.projectId}-default-rtdb.firebaseio.com`;
+            }
+
+            if (config.databaseURL) {
+                config.databaseURL = config.databaseURL.replace(/\/+$/, '');
+            }
+
+            return config;
+        }
+
+        function handleSaveAndConnectFirebase(e) {
+            e.preventDefault();
+            const rawCode = (document.getElementById('fb-code-input')?.value || '').trim();
+            const parsedConfig = extractFirebaseConfigFromCode(rawCode);
+
+            if (!parsedConfig || (!parsedConfig.apiKey && !parsedConfig.databaseURL)) {
+                showToast("Không nhận diện được mã firebaseConfig hợp lệ! Hãy dán đúng đoạn mã cấu hình từ Firebase Console.", "error");
+                return;
+            }
+            if (!parsedConfig.databaseURL) {
+                showToast("Mã Firebase chưa có databaseURL hoặc projectId. Vui lòng kiểm tra lại đoạn mã dán vào!", "error");
+                return;
+            }
+            if (!parsedConfig.apiKey) {
+                showToast("Mã Firebase bị thiếu apiKey. Vui lòng dán đầy đủ đoạn mã firebaseConfig!", "error");
+                return;
+            }
+
+            FIREBASE_STATE.config = parsedConfig;
+            FIREBASE_STATE.rootPath = FIREBASE_STATE.rootPath || 'csvc_thpt_giavienb';
+            FIREBASE_STATE.autoSync = document.getElementById('fb-autoSync')?.checked !== false;
+            saveFirebaseConfigToStorage();
+
+            connectToFirebase(true);
+        }
+
+        function connectToFirebase(showFeedback = false) {
+            if (!FIREBASE_STATE.config || !FIREBASE_STATE.config.databaseURL || !FIREBASE_STATE.config.apiKey) {
+                updateFirebaseStatusUI('disconnected');
+                return;
+            }
+            if (typeof firebase === 'undefined') {
+                updateFirebaseStatusUI('error', 'Không tải được SDK');
+                if (showFeedback) showToast("Không thể tải thư viện Firebase SDK. Vui lòng kiểm tra kết nối Internet!", "error");
+                return;
+            }
+
+            try {
+                updateFirebaseStatusUI('connecting');
+                // Dọn kết nối cũ nếu tồn tại
+                if (FIREBASE_STATE.listenerRef) {
+                    FIREBASE_STATE.listenerRef.off();
+                    FIREBASE_STATE.listenerRef = null;
+                }
+
+                const appName = "csvcGiaVienBApp";
+                const existingApp = firebase.apps.find(a => a.name === appName);
+                const initAndListen = () => {
+                    FIREBASE_STATE.app = firebase.initializeApp(FIREBASE_STATE.config, appName);
+                    FIREBASE_STATE.db = firebase.database(FIREBASE_STATE.app);
+
+                    const connRef = FIREBASE_STATE.db.ref(".info/connected");
+                    connRef.on("value", (snap) => {
+                        const isConn = snap.val() === true;
+                        FIREBASE_STATE.connected = isConn;
+                        if (isConn) {
+                            FIREBASE_STATE.lastSyncTime = new Date().toLocaleTimeString('vi-VN');
+                            updateFirebaseStatusUI('connected', FIREBASE_STATE.lastSyncTime);
+                            if (STATE.currentTab === 'admin_settings') {
+                                renderAdminSettingsView(document.getElementById('main-content'));
+                            }
+                        } else {
+                            updateFirebaseStatusUI('connecting');
+                        }
+                    });
+
+                    // Lắng nghe dữ liệu thời gian thực từ node gốc
+                    FIREBASE_STATE.listenerRef = FIREBASE_STATE.db.ref(FIREBASE_STATE.rootPath);
+                    FIREBASE_STATE.listenerRef.on("value", (snapshot) => {
+                        const data = snapshot.val();
+                        FIREBASE_STATE.connected = true;
+                        FIREBASE_STATE.lastSyncTime = new Date().toLocaleTimeString('vi-VN');
+                        updateFirebaseStatusUI('connected', FIREBASE_STATE.lastSyncTime);
+
+                        if (data && typeof data === 'object') {
+                            applyRemoteFirebaseSnapshot(data);
+                        } else if (showFeedback) {
+                            // Nếu node trên Firebase còn trống, tự động khởi tạo dữ liệu từ máy hiện tại
+                            pushAllDataToFirebase(false);
+                            showToast("Đã kết nối Firebase và tự động khởi tạo dữ liệu ban đầu lên Cloud!", "success");
+                        }
+                    }, (err) => {
+                        FIREBASE_STATE.connected = false;
+                        updateFirebaseStatusUI('error', err.code || 'Lỗi quyền truy cập');
+                        if (showFeedback) showToast(`Lỗi Firebase: ${err.message}`, "error");
+                    });
+
+                    if (showFeedback) {
+                        showToast("Đang kết nối tới Firebase Realtime Database...", "info");
+                    }
+                };
+
+                if (existingApp) {
+                    existingApp.delete().then(initAndListen).catch(initAndListen);
+                } else {
+                    initAndListen();
+                }
+            } catch (err) {
+                console.error(err);
+                FIREBASE_STATE.connected = false;
+                updateFirebaseStatusUI('error', 'Cấu hình không hợp lệ');
+                if (showFeedback) showToast(`Không thể kết nối Firebase: ${err.message}`, "error");
+            }
+        }
+
+        function toArraySafe(val) {
+            if (!val) return null;
+            if (Array.isArray(val)) return val.filter(Boolean);
+            if (typeof val === 'object') return Object.values(val).filter(Boolean);
+            return null;
+        }
+
+        function applyRemoteFirebaseSnapshot(data) {
+            FIREBASE_STATE.isApplyingRemote = true;
+            try {
+                const remoteUsers = toArraySafe(data.users);
+                const remoteDepts = toArraySafe(data.departments);
+                const remoteAssets = toArraySafe(data.assets);
+                const remoteBorrows = toArraySafe(data.borrows);
+                const remoteHandovers = toArraySafe(data.handovers);
+                const remoteLiquidations = toArraySafe(data.liquidations);
+
+                if (remoteUsers && remoteUsers.length) {
+                    USERS_DB = remoteUsers;
+                    try { localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(USERS_DB)); } catch (e) {}
+                    if (STATE.currentUser) {
+                        const refreshed = USERS_DB.find(u => u.phone === STATE.currentUser.phone);
+                        if (refreshed) STATE.currentUser = refreshed;
+                    }
+                }
+                if (remoteDepts && remoteDepts.length) {
+                    DEPARTMENTS = remoteDepts;
+                    try { localStorage.setItem(DEPTS_STORAGE_KEY, JSON.stringify(DEPARTMENTS)); } catch (e) {}
+                }
+                if (remoteAssets && remoteAssets.length) {
+                    ASSETS = remoteAssets;
+                    try { localStorage.setItem(ASSETS_STORAGE_KEY, JSON.stringify(ASSETS)); } catch (e) {}
+                }
+                if (remoteBorrows) {
+                    BORROW_RECORDS = remoteBorrows;
+                    try { localStorage.setItem(BORROW_STORAGE_KEY, JSON.stringify(BORROW_RECORDS)); } catch (e) {}
+                }
+                if (remoteHandovers) {
+                    HANDOVER_RECORDS = remoteHandovers;
+                    try { localStorage.setItem(HANDOVER_STORAGE_KEY, JSON.stringify(HANDOVER_RECORDS)); } catch (e) {}
+                }
+                if (remoteLiquidations) {
+                    LIQUIDATION_RECORDS = remoteLiquidations;
+                    try { localStorage.setItem(LIQUIDATION_STORAGE_KEY, JSON.stringify(LIQUIDATION_RECORDS)); } catch (e) {}
+                }
+                if (data.yearlyReport && typeof data.yearlyReport === 'object') {
+                    YEARLY_CSVC_DATA = { ...YEARLY_CSVC_DATA, ...data.yearlyReport };
+                    try { localStorage.setItem(YEARLY_CSVC_STORAGE_KEY, JSON.stringify(YEARLY_CSVC_DATA)); } catch (e) {}
+                }
+
+                renderSidebar();
+                // Không vẽ lại nếu người dùng đang gõ trong trang Cài đặt hoặc Modal đang mở
+                const modalOpen = !document.getElementById('modal-root')?.classList.contains('hidden');
+                if (!modalOpen && STATE.currentTab !== 'admin_settings' && STATE.currentTab !== 'login') {
+                    navigateTo(STATE.currentTab);
+                }
+            } finally {
+                FIREBASE_STATE.isApplyingRemote = false;
+            }
+        }
+
+        function syncCollectionToFirebase(collectionKey, dataArray) {
+            if (!FIREBASE_STATE.connected || !FIREBASE_STATE.db || !FIREBASE_STATE.autoSync || FIREBASE_STATE.isApplyingRemote) {
+                return;
+            }
+            try {
+                FIREBASE_STATE.db.ref(`${FIREBASE_STATE.rootPath}/${collectionKey}`).set(dataArray)
+                    .then(() => {
+                        FIREBASE_STATE.lastSyncTime = new Date().toLocaleTimeString('vi-VN');
+                        updateFirebaseStatusUI('connected', FIREBASE_STATE.lastSyncTime);
+                    })
+                    .catch(err => console.warn("Firebase sync error:", err));
+            } catch (e) {}
+        }
+
+        function pushAllDataToFirebase(showFeedback = true) {
+            if (!FIREBASE_STATE.db) {
+                showToast("Chưa kết nối Firebase!", "warning");
+                return;
+            }
+            const payload = {
+                users: USERS_DB,
+                departments: DEPARTMENTS,
+                assets: ASSETS,
+                borrows: BORROW_RECORDS,
+                handovers: HANDOVER_RECORDS,
+                liquidations: LIQUIDATION_RECORDS,
+                yearlyReport: YEARLY_CSVC_DATA,
+                updatedAt: new Date().toISOString()
+            };
+            FIREBASE_STATE.db.ref(FIREBASE_STATE.rootPath).set(payload)
+                .then(() => {
+                    FIREBASE_STATE.lastSyncTime = new Date().toLocaleTimeString('vi-VN');
+                    updateFirebaseStatusUI('connected', FIREBASE_STATE.lastSyncTime);
+                    if (showFeedback) showToast("Đã đẩy toàn bộ 6 bảng dữ liệu lên Firebase Cloud thành công!", "success");
+                    if (STATE.currentTab === 'admin_settings') renderAdminSettingsView(document.getElementById('main-content'));
+                })
+                .catch(err => {
+                    if (showFeedback) showToast(`Lỗi khi đẩy dữ liệu lên Firebase: ${err.message}`, "error");
+                });
+        }
+
+        function pullAllDataFromFirebase(showFeedback = true) {
+            if (!FIREBASE_STATE.db) {
+                showToast("Chưa kết nối Firebase!", "warning");
+                return;
+            }
+            FIREBASE_STATE.db.ref(FIREBASE_STATE.rootPath).once('value')
+                .then(snap => {
+                    const data = snap.val();
+                    if (!data) {
+                        if (showFeedback) showToast("Kho dữ liệu trên Firebase hiện đang trống!", "warning");
+                        return;
+                    }
+                    applyRemoteFirebaseSnapshot(data);
+                    FIREBASE_STATE.lastSyncTime = new Date().toLocaleTimeString('vi-VN');
+                    updateFirebaseStatusUI('connected', FIREBASE_STATE.lastSyncTime);
+                    if (showFeedback) showToast("Đã tải và đồng bộ dữ liệu mới nhất từ Firebase Cloud!", "success");
+                })
+                .catch(err => {
+                    if (showFeedback) showToast(`Lỗi tải dữ liệu từ Firebase: ${err.message}`, "error");
+                });
+        }
+
+        function disconnectFirebase() {
+            if (FIREBASE_STATE.listenerRef) {
+                FIREBASE_STATE.listenerRef.off();
+                FIREBASE_STATE.listenerRef = null;
+            }
+            FIREBASE_STATE.connected = false;
+            FIREBASE_STATE.db = null;
+            FIREBASE_STATE.config = null;
+            try { localStorage.removeItem(FIREBASE_CONFIG_STORAGE_KEY); } catch (e) {}
+            updateFirebaseStatusUI('disconnected');
+            showToast("Đã ngắt kết nối Firebase và chuyển về chế độ lưu cục bộ.", "info");
+            if (STATE.currentTab === 'admin_settings') renderAdminSettingsView(document.getElementById('main-content'));
+        }
+
+        function copyFirebaseShareLink() {
+            if (!FIREBASE_STATE.config || !FIREBASE_STATE.config.databaseURL) {
+                showToast("Chưa có cấu hình Firebase để chia sẻ!", "warning");
+                return;
+            }
+            const payload = btoa(unescape(encodeURIComponent(JSON.stringify({
+                config: FIREBASE_STATE.config,
+                rootPath: FIREBASE_STATE.rootPath
+            }))));
+            const base = window.location.href.split('#')[0];
+            const shareUrl = `${base}#fb=${payload}`;
+            copyToClipboard(shareUrl);
+            showToast("Đã sao chép link cấu hình Firebase! Gửi link này cho giáo viên để tự động kết nối cùng kho dữ liệu.", "success");
+        }
+
+        function checkHashForFirebaseConfig() {
+            const hash = window.location.hash || '';
+            if (hash.startsWith('#fb=')) {
+                try {
+                    const encoded = hash.replace('#fb=', '');
+                    const decoded = JSON.parse(decodeURIComponent(escape(atob(encoded))));
+                    if (decoded && decoded.config && decoded.config.databaseURL) {
+                        FIREBASE_STATE.config = decoded.config;
+                        FIREBASE_STATE.rootPath = decoded.rootPath || "csvc_thpt_giavienb";
+                        FIREBASE_STATE.autoSync = true;
+                        saveFirebaseConfigToStorage();
+                        history.replaceState(null, "", window.location.pathname + window.location.search);
+                        showToast("Đã tự động nhận cấu hình kết nối Firebase của nhà trường!", "success");
+                    }
+                } catch (e) {}
+            }
+        }
+
+        /**
+         * =====================================================================
          * KHỞI CHẠY ỨNG DỤNG KHI TẢI TRANG
          * =====================================================================
          */
         window.addEventListener('hashchange', checkHashForRemoteInspection);
 
         window.onload = function () {
+            loadFirebaseConfigFromStorage();
+            checkHashForFirebaseConfig();
             renderSidebar();
             navigateTo('catalog_tt39');
             checkHashForRemoteInspection();
+            if (FIREBASE_STATE.config && FIREBASE_STATE.config.databaseURL) {
+                connectToFirebase(false);
+            } else {
+                updateFirebaseStatusUI('disconnected');
+            }
         };
     </script>
 </body>

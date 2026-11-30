@@ -334,17 +334,40 @@
             { id: "chk_clean", label: "Đã vệ sinh, bảo dưỡng và sắp xếp đúng nơi quy định" }
         ];
 
-        // Danh sách tài khoản giáo viên & Admin mặc định (Lưu bền vững bằng localStorage)
+        // Danh sách tài khoản Admin, GVCN, GV phụ trách phòng bộ môn & GV bộ môn mặc định
         const DEFAULT_USERS_DB = [
             { phone: "0901234567", password: "admin123", name: "Phạm Quốc Khánh", role: "admin", title: "Phó Hiệu trưởng", dept: "Ban Giám hiệu", active: true, createdAt: "2026-09-01" },
-            { phone: "0912345678", password: "123456", name: "Trần Thị Minh Anh", role: "teacher", title: "Giáo viên Vật lí", dept: "Tổ Vật lí - Công nghệ", active: true, createdAt: "2026-09-01" },
-            { phone: "0987654321", password: "123456", name: "Lê Hoàng Nam", role: "teacher", title: "Giáo viên Hóa học", dept: "Tổ Hóa - Sinh", active: true, createdAt: "2026-09-01" },
-            { phone: "0933445566", password: "123456", name: "Phạm Thu Hà", role: "teacher", title: "Giáo viên Tin học", dept: "Tổ Toán - Tin", active: true, createdAt: "2026-09-01" },
-            { phone: "0945678910", password: "123456", name: "Vũ Đức Hùng", role: "teacher", title: "Giáo viên GDTC - QPAN", dept: "Tổ Thể dục - QPAN", active: true, createdAt: "2026-09-01" }
+            { phone: "0912345678", password: "123456", name: "Trần Thị Minh Anh", role: "gv_phongbm", assignedSubject: "Vật lí", assignedLabId: "PB02", title: "GV phụ trách phòng Vật lí", dept: "Tổ Vật lí - Công nghệ", active: true, createdAt: "2026-09-01" },
+            { phone: "0987654321", password: "123456", name: "Lê Hoàng Nam", role: "gv_phongbm", assignedSubject: "Hóa học", assignedLabId: "PB03", title: "GV phụ trách phòng Hóa học", dept: "Tổ Hóa - Sinh", active: true, createdAt: "2026-09-01" },
+            { phone: "0933445566", password: "123456", name: "Phạm Thu Hà", role: "gvbm", assignedSubject: "Tin học", title: "Giáo viên Tin học", dept: "Tổ Toán - Tin", active: true, createdAt: "2026-09-01" },
+            { phone: "0945678910", password: "123456", name: "Vũ Đức Hùng", role: "gvcn", assignedClassId: "PB07", title: "Giáo viên chủ nhiệm lớp 10A1", dept: "Tổ Thể dục - QPAN", active: true, createdAt: "2026-09-01" },
+            { phone: "0955667788", password: "123456", name: "Nguyễn Thị Lan", role: "gvcn", assignedClassId: "PB08", title: "Giáo viên chủ nhiệm lớp 11A1", dept: "Tổ Ngữ văn", active: true, createdAt: "2026-09-01" }
         ];
 
-        const USERS_STORAGE_KEY = "csvc_thpt_giavienb_users_db_v2";
-        const SESSION_STORAGE_KEY = "csvc_thpt_giavienb_session_v2";
+        const USERS_STORAGE_KEY = "csvc_thpt_giavienb_users_db_v3";
+        const SESSION_STORAGE_KEY = "csvc_thpt_giavienb_session_v3";
+        const CLASS_REPORTS_STORAGE_KEY = "csvc_thpt_giavienb_class_reports_v1";
+
+        function normalizeUserRoleRecord(u) {
+            const out = {
+                ...u,
+                password: u.password || (u.role === 'admin' ? 'admin123' : '123456'),
+                active: u.active !== false
+            };
+            // Tương thích ngược với tài khoản cũ mang role 'teacher'
+            if (out.role === 'teacher') {
+                const t = ((out.title || '') + ' ' + (out.dept || '')).toLowerCase();
+                if (t.includes('chủ nhiệm') || out.assignedClassId) {
+                    out.role = 'gvcn';
+                    out.assignedClassId = out.assignedClassId || 'PB07';
+                } else {
+                    const matchedSub = TT39_SUBJECTS.find(s => t.includes(s.toLowerCase())) || 'Vật lí';
+                    out.role = out.assignedLabId ? 'gv_phongbm' : 'gvbm';
+                    out.assignedSubject = out.assignedSubject || matchedSub;
+                }
+            }
+            return out;
+        }
 
         function loadUsersFromStorage() {
             try {
@@ -352,16 +375,46 @@
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (Array.isArray(parsed) && parsed.length > 0) {
-                        return parsed.map(u => ({
-                            ...u,
-                            password: u.password || (u.role === 'admin' ? 'admin123' : '123456'),
-                            active: u.active !== false
-                        }));
+                        return parsed.map(normalizeUserRoleRecord);
                     }
                 }
             } catch (e) {}
             return DEFAULT_USERS_DB.map(u => ({ ...u }));
         }
+
+        // Lịch sử Biên bản kiểm kê & báo cáo thiết bị của lớp (GVCN lập tại một thời điểm)
+        let CLASS_INVENTORY_REPORTS = [
+            {
+                id: "KKL-2026-001",
+                classDeptId: "PB07",
+                className: "Phòng học lớp 10A1",
+                period: "Kiểm kê đầu năm học",
+                inspectDate: "2026-09-05",
+                inspectTime: "08:30",
+                teacherName: "Vũ Đức Hùng",
+                teacherPhone: "0945678910",
+                summaryNote: "Toàn bộ Tivi 65 inch và 22 bộ bàn ghế học sinh nguyên vẹn, sẵn sàng đón năm học mới.",
+                items: [
+                    { assetId: "TS001", code: "TT39-DC-001", name: "Tivi thông minh 65 inch dạy học tương tác", quantity: 18, unit: "Chiếc", status: "Tốt", note: "Hoạt động tốt" },
+                    { assetId: "TS020", code: "CSVC-NT-001", name: "Bộ bàn ghế học sinh 2 chỗ chuẩn cỡ số VI cấp THPT", quantity: 22, unit: "Bộ", status: "Tốt", note: "Đủ 22 bộ chắc chắn" }
+                ]
+            }
+        ];
+
+        function saveClassReportsToStorage() {
+            try { localStorage.setItem(CLASS_REPORTS_STORAGE_KEY, JSON.stringify(CLASS_INVENTORY_REPORTS)); } catch (e) {}
+            if (typeof syncCollectionToFirebase === 'function') syncCollectionToFirebase('classReports', CLASS_INVENTORY_REPORTS);
+        }
+
+        (function initClassReportsFromStorage() {
+            try {
+                const raw = localStorage.getItem(CLASS_REPORTS_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) CLASS_INVENTORY_REPORTS = parsed;
+                }
+            } catch (e) {}
+        })();
 
         function saveUsersToStorage() {
             try {
@@ -1107,16 +1160,114 @@
 
         /**
          * =====================================================================
+         * PHẦN 3B: PHÂN QUYỀN VAI TRÒ (ADMIN / GVCN / GV PHỤ TRÁCH PHÒNG BM / GV BỘ MÔN)
+         * =====================================================================
+         */
+        function getUserRoleMeta(u) {
+            if (!u) {
+                return { code: 'guest', label: 'Khách', shortLabel: 'Khách', badgeCls: 'bg-slate-700 text-slate-200', scopeText: 'Chế độ xem công khai' };
+            }
+            if (u.role === 'admin') {
+                return { code: 'admin', label: 'Quản trị viên (Admin)', shortLabel: 'ADMIN', badgeCls: 'bg-amber-500/20 text-amber-300', tableBadgeCls: 'bg-amber-100 text-amber-800', scopeText: 'Toàn trường' };
+            }
+            if (u.role === 'gvcn') {
+                const cls = getDeptById(u.assignedClassId);
+                return {
+                    code: 'gvcn',
+                    label: 'Giáo viên chủ nhiệm',
+                    shortLabel: 'GV CHỦ NHIỆM',
+                    badgeCls: 'bg-purple-500/20 text-purple-200',
+                    tableBadgeCls: 'bg-purple-100 text-purple-800',
+                    scopeText: u.assignedClassId ? `${cls.name} (${cls.code})` : 'Chưa gán lớp CN'
+                };
+            }
+            if (u.role === 'gv_phongbm') {
+                const lab = u.assignedLabId ? getDeptById(u.assignedLabId) : null;
+                return {
+                    code: 'gv_phongbm',
+                    label: 'GV phụ trách phòng BM',
+                    shortLabel: 'PT PHÒNG BM',
+                    badgeCls: 'bg-emerald-500/20 text-emerald-300',
+                    tableBadgeCls: 'bg-emerald-100 text-emerald-800',
+                    scopeText: `Môn ${u.assignedSubject || '---'}${lab ? ' • ' + lab.code : ''}`
+                };
+            }
+            return {
+                code: 'gvbm',
+                label: 'Giáo viên bộ môn',
+                shortLabel: 'GV BỘ MÔN',
+                badgeCls: 'bg-blue-500/20 text-blue-200',
+                tableBadgeCls: 'bg-blue-100 text-blue-700',
+                scopeText: `Môn ${u.assignedSubject || '---'}`
+            };
+        }
+
+        function isGVCN(u = STATE.currentUser) { return !!(u && u.role === 'gvcn'); }
+        function isLabManager(u = STATE.currentUser) { return !!(u && u.role === 'gv_phongbm'); }
+        function isSubjectTeacher(u = STATE.currentUser) { return !!(u && (u.role === 'gvbm' || u.role === 'gv_phongbm')); }
+
+        // Kiểm tra quyền xem 1 thiết bị cụ thể theo vai trò
+        function canUserViewAsset(user, asset) {
+            if (!asset) return false;
+            if (!user || user.role === 'admin') return true;
+            if (user.role === 'gvcn') {
+                return asset.departmentId === user.assignedClassId;
+            }
+            if (user.role === 'gv_phongbm') {
+                // Chỉ xem các thiết bị dạy học liên quan đến môn học của mình (hoặc thiết bị môn mình trong phòng bộ môn)
+                return asset.sourceType === 'TT39' && asset.category === user.assignedSubject;
+            }
+            if (user.role === 'gvbm') {
+                // Giáo viên bộ môn chỉ xem được các thiết bị dạy học liên quan đến môn học của mình
+                return asset.sourceType === 'TT39' && asset.category === user.assignedSubject;
+            }
+            return true;
+        }
+
+        function getDefaultTabForUser(user) {
+            if (!user) return 'catalog_tt39';
+            if (user.role === 'admin') return 'admin_users';
+            if (user.role === 'gvcn') return 'gvcn_inventory';
+            return 'catalog_tt39';
+        }
+
+        /**
+         * =====================================================================
          * PHẦN 4: HỆ THỐNG ĐIỀU HƯỚNG & SIDEBAR
          * =====================================================================
          */
         const PUBLIC_MENUS = [
+            { id: "gvcn_inventory", label: "Kiểm kê & Báo cáo lớp CN", icon: "fa-clipboard-check", subtitle: "Giáo viên chủ nhiệm kiểm kê và lập báo cáo tình trạng thiết bị của lớp tại một thời điểm" },
             { id: "catalog_tt39", label: "Thiết bị dạy học tối thiểu", icon: "fa-book-open-reader", subtitle: "Danh mục thiết bị dạy học tối thiểu cấp THPT theo Thông tư 39/2021/TT-BGDĐT (16 môn/nhóm)" },
             { id: "catalog_school", label: "Trang thiết bị nhà trường", icon: "fa-school-flag", subtitle: "Trang thiết bị cơ sở vật chất nhà trường (Bàn ghế, Điện lạnh, CNTT, Camera, Y tế & PCCC)" },
             { id: "room_classification", label: "Phân loại thiết bị theo phòng", icon: "fa-door-open", subtitle: "Quản lý & phân loại thiết bị theo từng phòng học, kho và các phòng thực hành bộ môn" },
             { id: "borrow", label: "Đăng kí mượn/trả thiết bị", icon: "fa-hand-holding-hand", subtitle: "Đăng ký mượn thiết bị giảng dạy, theo dõi và xác nhận trả" },
             { id: "login", label: "Đăng nhập (SĐT Giáo viên)", icon: "fa-mobile-screen-button", subtitle: "Đăng nhập hệ thống bằng số điện thoại giáo viên hoặc tài khoản Admin" }
         ];
+
+        function getAllowedPublicMenusForUser(user) {
+            if (!user || user.role === 'admin') {
+                return PUBLIC_MENUS.filter(m => m.id !== 'gvcn_inventory');
+            }
+            if (user.role === 'gvcn') {
+                // GVCN chỉ có chức năng kiểm kê, báo cáo thiết bị của lớp tại một thời điểm + đăng xuất/đổi TK
+                return PUBLIC_MENUS.filter(m => m.id === 'gvcn_inventory' || m.id === 'login');
+            }
+            if (user.role === 'gv_phongbm') {
+                // GV phụ trách phòng bộ môn: chỉ nhận danh mục thiết bị phòng học bộ môn của môn mình
+                return PUBLIC_MENUS
+                    .filter(m => ['catalog_tt39', 'room_classification', 'borrow', 'login'].includes(m.id))
+                    .map(m => m.id === 'catalog_tt39'
+                        ? { ...m, label: `TB phòng BM: ${user.assignedSubject || ''}` }
+                        : (m.id === 'room_classification' ? { ...m, label: 'Phòng bộ môn phụ trách' } : m));
+            }
+            // Giáo viên bộ môn (gvbm): chỉ nhận danh mục thiết bị phòng học bộ môn của môn mình, không xem môn khác
+            return PUBLIC_MENUS
+                .filter(m => ['catalog_tt39', 'borrow', 'login'].includes(m.id))
+                .map(m => m.id === 'catalog_tt39'
+                    ? { ...m, label: `TB phòng BM: ${user.assignedSubject || ''}` }
+                    : m);
+        }
 
         const ADMIN_MENUS = [
             { id: "admin_users", label: "Quản lý tài khoản GV", icon: "fa-users-gear", subtitle: "Admin thêm mới, chỉnh sửa, khóa/mở khóa và cấp mật khẩu tài khoản giáo viên" },
@@ -1135,17 +1286,19 @@
             const headerAuthBtn = document.getElementById('header-auth-btn');
 
             if (STATE.currentUser) {
+                const roleMeta = getUserRoleMeta(STATE.currentUser);
                 userCard.innerHTML = `
                     <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-full ${isAdmin ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-blue-500/20 text-blue-300 border border-blue-500/40'} flex items-center justify-center font-bold shrink-0">
+                        <div class="w-10 h-10 rounded-full ${isAdmin ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : (STATE.currentUser.role === 'gvcn' ? 'bg-purple-500/20 text-purple-200 border border-purple-500/40' : 'bg-blue-500/20 text-blue-300 border border-blue-500/40')} flex items-center justify-center font-bold shrink-0">
                             ${STATE.currentUser.name.split(' ').pop().charAt(0)}
                         </div>
                         <div class="min-w-0 flex-1">
                             <p class="text-xs font-bold text-white truncate">${STATE.currentUser.name}</p>
                             <p class="text-[11px] text-slate-400 truncate"><i class="fa-solid fa-phone mr-1 text-[10px]"></i>${STATE.currentUser.phone}</p>
-                            <span class="inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${isAdmin ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'}">
-                                ${isAdmin ? 'Quản trị viên (Admin)' : 'Giáo viên'}
+                            <span class="inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${roleMeta.badgeCls}">
+                                ${roleMeta.label}
                             </span>
+                            <p class="text-[10px] text-slate-300/90 truncate mt-1"><i class="fa-solid fa-bullseye mr-1 text-[9px]"></i>${roleMeta.scopeText}</p>
                         </div>
                     </div>
                 `;
@@ -1164,8 +1317,9 @@
                 headerAuthBtn.className = "inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition";
             }
 
-            // Render menu công khai
-            document.getElementById('nav-public').innerHTML = PUBLIC_MENUS.map(item => {
+            // Render menu theo đúng vai trò tài khoản (Admin / GVCN / GV phụ trách phòng BM / GV bộ môn)
+            const allowedMenus = getAllowedPublicMenusForUser(STATE.currentUser);
+            document.getElementById('nav-public').innerHTML = allowedMenus.map(item => {
                 const active = STATE.currentTab === item.id;
                 return `
                     <button onclick="navigateTo('${item.id}')"
@@ -1203,10 +1357,20 @@
         }
 
         function navigateTo(tabId) {
-            // Kiểm tra quyền Admin nếu truy cập menu Admin
-            if (tabId.startsWith('admin_') && (!STATE.currentUser || STATE.currentUser.role !== 'admin')) {
+            const u = STATE.currentUser;
+            // Kiểm tra quyền truy cập theo từng vai trò
+            if (tabId.startsWith('admin_') && (!u || u.role !== 'admin')) {
                 showToast("Chức năng này chỉ dành cho Quản trị viên!", "warning");
-                STATE.currentTab = STATE.currentUser ? 'catalog_tt39' : 'login';
+                STATE.currentTab = u ? getDefaultTabForUser(u) : 'login';
+            } else if (u && u.role === 'gvcn' && !['gvcn_inventory', 'login'].includes(tabId)) {
+                showToast("Tài khoản Giáo viên chủ nhiệm chỉ có chức năng kiểm kê & báo cáo thiết bị của lớp!", "warning");
+                STATE.currentTab = 'gvcn_inventory';
+            } else if (u && u.role === 'gvbm' && ['catalog_school', 'room_classification', 'gvcn_inventory'].includes(tabId)) {
+                showToast("Giáo viên bộ môn chỉ được xem các thiết bị dạy học thuộc môn học của mình!", "warning");
+                STATE.currentTab = 'catalog_tt39';
+            } else if (u && u.role === 'gv_phongbm' && ['catalog_school', 'gvcn_inventory'].includes(tabId)) {
+                showToast("GV phụ trách phòng bộ môn chỉ xem thiết bị dạy học thuộc môn học & phòng bộ môn của mình!", "warning");
+                STATE.currentTab = 'catalog_tt39';
             } else {
                 STATE.currentTab = tabId;
             }
@@ -1225,6 +1389,7 @@
 
             const main = document.getElementById('main-content');
             switch (STATE.currentTab) {
+                case 'gvcn_inventory': renderGVCNClassInventoryView(main); break;
                 case 'catalog_tt39': renderTT39EquipmentView(main); break;
                 case 'catalog_school': renderSchoolEquipmentView(main); break;
                 case 'room_classification': renderRoomClassificationView(main); break;
@@ -1361,15 +1526,25 @@
 
         // ==================== TRANG 1: THIẾT BỊ DẠY HỌC TỐI THIỂU (THÔNG TƯ 39) ====================
         function renderTT39EquipmentView(container) {
-            const tt39All = ASSETS.filter(a => a.status !== 'Đã thanh lý' && a.sourceType === 'TT39');
+            const user = STATE.currentUser;
+            const lockedSubject = (user && (user.role === 'gvbm' || user.role === 'gv_phongbm') && user.assignedSubject) ? user.assignedSubject : null;
+
+            const tt39All = ASSETS.filter(a => {
+                if (a.status === 'Đã thanh lý' || a.sourceType !== 'TT39') return false;
+                if (lockedSubject && a.category !== lockedSubject) return false;
+                return true;
+            });
             const compliantCount = tt39All.filter(a => a.quantity >= a.minQuota).length;
             const shortageCount = tt39All.length - compliantCount;
             const goodCount = tt39All.filter(a => a.status === 'Tốt').length;
             const totalUnits = tt39All.reduce((s, a) => s + a.quantity, 0);
 
             const f = STATE.tt39Filters;
+            if (lockedSubject) f.category = lockedSubject;
+            const visibleSubjects = lockedSubject ? [lockedSubject] : TT39_SUBJECTS;
+
             const filtered = tt39All.filter(a => {
-                if (f.category !== 'ALL' && a.category !== f.category) return false;
+                if (!lockedSubject && f.category !== 'ALL' && a.category !== f.category) return false;
                 if (f.department !== 'ALL' && a.departmentId !== f.department) return false;
                 if (f.status !== 'ALL' && a.status !== f.status) return false;
                 if (f.search.trim()) {
@@ -1387,17 +1562,23 @@
                             <i class="fa-solid fa-certificate text-amber-300"></i>
                             THÔNG TƯ SỐ 39/2021/TT-BGDĐT • CẤP TRUNG HỌC PHỔ THÔNG
                         </div>
-                        <h3 class="text-lg sm:text-xl font-extrabold tracking-tight">Danh Mục Thiết Bị Dạy Học Tối Thiểu Theo Môn Học</h3>
-                        <p class="text-xs sm:text-sm text-blue-100/90 mt-1">Quản lý định mức tối thiểu, đối chiếu thừa/thiếu theo 16 môn học & nhóm thiết bị dùng chung của Bộ GD&ĐT.</p>
+                        <h3 class="text-lg sm:text-xl font-extrabold tracking-tight">${lockedSubject ? `Thiết Bị Dạy Học Môn ${lockedSubject} (Thông Tư 39)` : 'Danh Mục Thiết Bị Dạy Học Tối Thiểu Theo Môn Học'}</h3>
+                        <p class="text-xs sm:text-sm text-blue-100/90 mt-1">${lockedSubject ? `Phân quyền ${getUserRoleMeta(user).label}: Chỉ hiển thị các thiết bị dạy học liên quan đến môn ${lockedSubject}.` : 'Quản lý định mức tối thiểu, đối chiếu thừa/thiếu theo 16 môn học & nhóm thiết bị dùng chung của Bộ GD&ĐT.'}</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 shrink-0">
-                        <button onclick="navigateTo('room_classification')"
-                            class="px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold backdrop-blur-xs transition">
-                            <i class="fa-solid fa-door-open mr-1.5"></i>Xem theo Phòng thực hành
-                        </button>
+                        ${(!user || user.role === 'admin' || user.role === 'gv_phongbm') ? `
+                            <button onclick="navigateTo('room_classification')"
+                                class="px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold backdrop-blur-xs transition">
+                                <i class="fa-solid fa-door-open mr-1.5"></i>Xem theo Phòng thực hành
+                            </button>
+                        ` : ''}
                         <button onclick="openQuickQRGalleryModal(STATE.tt39Filters.category || 'ALL')"
                             class="px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold shadow-sm transition">
                             <i class="fa-solid fa-qrcode mr-1.5"></i>Ảnh & QR quét nhanh
+                        </button>
+                        <button onclick="openBatchQRPrintModal()"
+                            class="px-3.5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold shadow-sm transition">
+                            <i class="fa-solid fa-table-cells mr-1.5"></i>Xuất bảng QR in dán
                         </button>
                     </div>
                 </div>
@@ -1441,11 +1622,17 @@
                 <!-- Thanh chọn nhanh Môn học (Pills) + Bộ lọc chi tiết -->
                 <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5 mb-6 space-y-4">
                     <div class="flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-slate-100">
-                        <button onclick="updateTT39Filter('category', 'ALL')"
-                            class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${f.category === 'ALL' ? 'bg-primary-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
-                            Tất cả môn (${tt39All.length})
-                        </button>
-                        ${TT39_SUBJECTS.map(sub => {
+                        ${!lockedSubject ? `
+                            <button onclick="updateTT39Filter('category', 'ALL')"
+                                class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${f.category === 'ALL' ? 'bg-primary-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                                Tất cả môn (${tt39All.length})
+                            </button>
+                        ` : `
+                            <span class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-100 text-emerald-800 whitespace-nowrap">
+                                <i class="fa-solid fa-lock mr-1"></i>Phạm vi môn: ${lockedSubject}
+                            </span>
+                        `}
+                        ${visibleSubjects.map(sub => {
                             const cnt = tt39All.filter(a => a.category === sub).length;
                             const active = f.category === sub;
                             return `
@@ -1464,15 +1651,18 @@
                                 placeholder="Tìm tên thiết bị, mã TT39..."
                                 class="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-primary-500 outline-none">
                         </div>
-                        <select onchange="updateTT39Filter('category', this.value)"
-                            class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
-                            <option value="ALL">-- Chọn Môn học (TT39) --</option>
-                            ${TT39_SUBJECTS.map(c => `<option value="${c}" ${f.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                        <select onchange="updateTT39Filter('category', this.value)" ${lockedSubject ? 'disabled' : ''}
+                            class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:ring-2 focus:ring-primary-500 outline-none">
+                            ${!lockedSubject ? '<option value="ALL">-- Chọn Môn học (TT39) --</option>' : ''}
+                            ${visibleSubjects.map(c => `<option value="${c}" ${f.category === c ? 'selected' : ''}>${c}</option>`).join('')}
                         </select>
                         <select onchange="updateTT39Filter('department', this.value)"
                             class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
-                            <option value="ALL">-- Tất cả Phòng bộ môn / Kho --</option>
-                            ${DEPARTMENTS.map(d => `<option value="${d.id}" ${f.department === d.id ? 'selected' : ''}>[${d.code}] ${d.name}</option>`).join('')}
+                            <option value="ALL">${lockedSubject ? `-- Phòng bộ môn ${lockedSubject} --` : '-- Tất cả Phòng bộ môn / Kho --'}</option>
+                            ${(lockedSubject
+                                ? DEPARTMENTS.filter(d => tt39All.some(a => a.departmentId === d.id) || d.subject === lockedSubject)
+                                : DEPARTMENTS
+                            ).map(d => `<option value="${d.id}" ${f.department === d.id ? 'selected' : ''}>[${d.code}] ${d.name}</option>`).join('')}
                         </select>
                         <select onchange="updateTT39Filter('status', this.value)"
                             class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-primary-500 outline-none">
@@ -1645,15 +1835,26 @@
         }
 
         function renderRoomClassificationView(container) {
-            const activeAssets = ASSETS.filter(a => a.status !== 'Đã thanh lý');
+            const user = STATE.currentUser;
+            const isLabMgr = user && user.role === 'gv_phongbm';
+            const activeAssets = ASSETS.filter(a => a.status !== 'Đã thanh lý' && canUserViewAsset(user, a));
             const rv = STATE.roomViewState;
 
-            const labDepts = DEPARTMENTS.filter(d => getRoomCategoryGroup(d) === 'LAB');
-            const classDepts = DEPARTMENTS.filter(d => getRoomCategoryGroup(d) === 'CLASS');
-            const adminDepts = DEPARTMENTS.filter(d => getRoomCategoryGroup(d) === 'ADMIN');
+            const baseDepts = isLabMgr
+                ? DEPARTMENTS.filter(d => d.id === user.assignedLabId || d.subject === user.assignedSubject)
+                : DEPARTMENTS;
+
+            if (isLabMgr && user.assignedLabId) {
+                rv.selectedDeptId = user.assignedLabId;
+                rv.roomGroupFilter = 'ALL';
+            }
+
+            const labDepts = baseDepts.filter(d => getRoomCategoryGroup(d) === 'LAB');
+            const classDepts = baseDepts.filter(d => getRoomCategoryGroup(d) === 'CLASS');
+            const adminDepts = baseDepts.filter(d => getRoomCategoryGroup(d) === 'ADMIN');
 
             // Lọc danh sách thẻ phòng hiển thị
-            const visibleDepts = DEPARTMENTS.filter(d => {
+            const visibleDepts = baseDepts.filter(d => {
                 if (rv.roomGroupFilter !== 'ALL' && getRoomCategoryGroup(d) !== rv.roomGroupFilter) return false;
                 return true;
             });
@@ -1825,18 +2026,418 @@
 
         /**
          * =====================================================================
+         * PHẦN 5B: TRANG CHUYÊN BIỆT GIÁO VIÊN CHỦ NHIỆM (GVCN)
+         *          CHỈ KIỂM KÊ & BÁO CÁO THIẾT BỊ CỦA LỚP TẠI MỘT THỜI ĐIỂM
+         * =====================================================================
+         */
+        function renderGVCNClassInventoryView(container) {
+            const user = STATE.currentUser;
+            if (!user || (user.role !== 'gvcn' && user.role !== 'admin')) {
+                navigateTo(getDefaultTabForUser(user));
+                return;
+            }
+            const classDeptId = user.assignedClassId || 'PB07';
+            const classDept = getDeptById(classDeptId);
+            const classAssets = ASSETS.filter(a => a.departmentId === classDeptId && a.status !== 'Đã thanh lý');
+            const myReports = CLASS_INVENTORY_REPORTS.filter(r => r.classDeptId === classDeptId);
+
+            const today = new Date().toISOString().split('T')[0];
+            const nowTime = new Date().toTimeString().slice(0, 5);
+            const goodCount = classAssets.filter(a => a.status === 'Tốt').length;
+            const issueCount = classAssets.length - goodCount;
+
+            container.innerHTML = `
+                <!-- Banner nhận diện Giáo viên chủ nhiệm -->
+                <div class="rounded-2xl bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 text-white p-5 sm:p-6 mb-6 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div>
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-purple-100 text-[11px] font-semibold mb-2">
+                            <i class="fa-solid fa-chalkboard-user text-amber-300"></i>
+                            PHÂN QUYỀN GIÁO VIÊN CHỦ NHIỆM • ${classDept.code}
+                        </div>
+                        <h3 class="text-lg sm:text-xl font-extrabold tracking-tight">Kiểm Kê & Báo Cáo Thiết Bị ${classDept.name}</h3>
+                        <p class="text-xs sm:text-sm text-purple-100/90 mt-1">
+                            GVCN: <b>${user.name}</b> (${user.phone}) • Vị trí: <b>${classDept.area}</b> • Chỉ thực hiện kiểm kê & lập báo cáo tình trạng thiết bị của lớp tại một thời điểm.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <button type="button" onclick="openQRScannerModal()"
+                            class="px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold shadow-sm transition">
+                            <i class="fa-solid fa-qrcode mr-1.5"></i>Quét QR thiết bị lớp
+                        </button>
+                        <button type="button" onclick="exportGVCNClassInventoryExcel('${classDeptId}')"
+                            class="px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition">
+                            <i class="fa-solid fa-file-excel mr-1.5"></i>Xuất Excel kiểm kê lớp
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4 Thẻ thống kê nhanh lớp chủ nhiệm -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+                    <div class="stat-card bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+                        <span class="text-xs font-semibold text-slate-500">Danh mục thiết bị lớp</span>
+                        <p class="text-2xl font-extrabold text-slate-900 mt-1.5">${classAssets.length}</p>
+                        <p class="text-[11px] text-purple-600 mt-0.5 font-medium">Tổng ${classAssets.reduce((s, a) => s + a.quantity, 0)} đơn vị</p>
+                    </div>
+                    <div class="stat-card bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+                        <span class="text-xs font-semibold text-slate-500">Đang hoạt động tốt</span>
+                        <p class="text-2xl font-extrabold text-emerald-600 mt-1.5">${goodCount}</p>
+                        <p class="text-[11px] text-emerald-600 mt-0.5 font-medium">Đảm bảo học tập</p>
+                    </div>
+                    <div class="stat-card bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+                        <span class="text-xs font-semibold text-slate-500">Hư hỏng / Cần báo sửa</span>
+                        <p class="text-2xl font-extrabold text-rose-600 mt-1.5">${issueCount}</p>
+                        <p class="text-[11px] text-rose-600 mt-0.5 font-medium">Cần kiến nghị khắc phục</p>
+                    </div>
+                    <div class="stat-card bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+                        <span class="text-xs font-semibold text-slate-500">Biên bản đã gửi</span>
+                        <p class="text-2xl font-extrabold text-primary-600 mt-1.5">${myReports.length}</p>
+                        <p class="text-[11px] text-slate-500 mt-0.5 font-medium">Đồng bộ lên Admin</p>
+                    </div>
+                </div>
+
+                <!-- PHIẾU KIỂM KÊ & BÁO CÁO THIẾT BỊ CỦA LỚP TẠI MỘT THỜI ĐIỂM -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden mb-6">
+                    <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h4 class="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2">
+                                <i class="fa-solid fa-clipboard-list text-purple-600"></i>
+                                Lập Phiếu Kiểm Kê & Báo Cáo Thiết Bị Lớp Tại Thời Điểm
+                            </h4>
+                            <p class="text-xs text-slate-500 mt-0.5">Chọn thời điểm kiểm kê, cập nhật tình trạng thực tế từng thiết bị trong lớp và gửi báo cáo về Ban Giám hiệu.</p>
+                        </div>
+                    </div>
+
+                    <form onsubmit="handleGVCNSubmitClassReport(event, '${classDeptId}')" class="p-5 space-y-5">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Kỳ / Đợt kiểm kê *</label>
+                                <select id="gvcn-period" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500">
+                                    <option value="Kiểm kê đầu năm học">Kiểm kê đầu năm học</option>
+                                    <option value="Kiểm kê giữa học kỳ I">Kiểm kê giữa học kỳ I</option>
+                                    <option value="Kiểm kê cuối học kỳ I">Kiểm kê cuối học kỳ I</option>
+                                    <option value="Kiểm kê giữa học kỳ II">Kiểm kê giữa học kỳ II</option>
+                                    <option value="Kiểm kê cuối năm học">Kiểm kê cuối năm học</option>
+                                    <option value="Kiểm kê đột xuất / Bàn giao lớp">Kiểm kê đột xuất / Bàn giao lớp</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Ngày kiểm kê *</label>
+                                <input type="date" id="gvcn-date" value="${today}" required
+                                    class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-purple-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Giờ kiểm kê *</label>
+                                <input type="time" id="gvcn-time" value="${nowTime}" required
+                                    class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-purple-500">
+                            </div>
+                        </div>
+
+                        <!-- Bảng tick kiểm kê chi tiết từng thiết bị của lớp -->
+                        <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 text-slate-600 text-[11px] uppercase border-b border-slate-200">
+                                        <th class="py-3 px-4 font-bold">Mã TB</th>
+                                        <th class="py-3 px-4 font-bold">Tên thiết bị của lớp</th>
+                                        <th class="py-3 px-4 font-bold text-center">SL thực tế</th>
+                                        <th class="py-3 px-4 font-bold">Tình trạng tại thời điểm kiểm kê *</th>
+                                        <th class="py-3 px-4 font-bold">Ghi chú hư hỏng / Kiến nghị</th>
+                                        <th class="py-3 px-4 font-bold text-right">QR</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 text-sm">
+                                    ${classAssets.length === 0 ? `
+                                        <tr>
+                                            <td colspan="6" class="py-10 text-center text-slate-400 text-sm">
+                                                Hiện chưa có thiết bị nào được phân bổ cho ${classDept.name}. Vui lòng liên hệ Admin để bàn giao thiết bị lớp.
+                                            </td>
+                                        </tr>
+                                    ` : classAssets.map(a => `
+                                        <tr class="hover:bg-purple-50/30">
+                                            <td class="py-3 px-4 font-mono text-xs font-bold text-slate-900 whitespace-nowrap">${a.code}</td>
+                                            <td class="py-3 px-4">
+                                                <div class="font-semibold text-slate-900 text-xs sm:text-sm">${a.name}</div>
+                                                <div class="text-[11px] text-slate-500">${a.category} • ĐVT: ${a.unit}</div>
+                                            </td>
+                                            <td class="py-3 px-4 text-center whitespace-nowrap">
+                                                <input type="number" id="gvcn-qty-${a.id}" value="${a.quantity}" min="0" required
+                                                    class="w-16 px-2 py-1.5 rounded-lg border border-slate-300 text-center text-xs font-bold outline-none focus:ring-2 focus:ring-purple-500">
+                                            </td>
+                                            <td class="py-3 px-4">
+                                                <select id="gvcn-st-${a.id}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold outline-none focus:ring-2 focus:ring-purple-500">
+                                                    ${["Tốt", "Hư hỏng nhẹ", "Hư hỏng nặng", "Chờ thanh lý"].map(s => `<option value="${s}" ${a.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                                                </select>
+                                            </td>
+                                            <td class="py-3 px-4">
+                                                <input type="text" id="gvcn-note-${a.id}" placeholder="VD: Đủ, hoạt động ổn định / Hỏng 1 bóng..."
+                                                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-purple-500">
+                                            </td>
+                                            <td class="py-3 px-4 text-right whitespace-nowrap">
+                                                <button type="button" onclick="openRemoteInspectionModal('${a.id}')" title="Mở bảng tick QR chi tiết"
+                                                    class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold">
+                                                    <i class="fa-solid fa-list-check"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Nhận xét chung & Đề xuất sửa chữa của GVCN *</label>
+                            <textarea id="gvcn-summary-note" rows="2" required placeholder="VD: Toàn bộ bàn ghế và tivi lớp hoạt động tốt; đề xuất thay 1 bóng đèn hành lang..."
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-purple-500">Các thiết bị trong lớp được bảo quản tốt, sử dụng đúng quy định.</textarea>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                            <button type="submit" ${classAssets.length === 0 ? 'disabled' : ''}
+                                class="px-5 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-md transition">
+                                <i class="fa-solid fa-paper-plane mr-1.5"></i>Lưu kiểm kê & Gửi báo cáo lớp
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- LỊCH SỬ BÁO CÁO KIỂM KÊ CỦA LỚP -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                    <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="font-bold text-slate-900 text-sm sm:text-base">
+                            <i class="fa-solid fa-clock-rotate-left text-primary-600 mr-1.5"></i>
+                            Lịch sử biên bản kiểm kê & báo cáo của ${classDept.name} (${myReports.length})
+                        </h4>
+                    </div>
+                    <div class="divide-y divide-slate-100">
+                        ${myReports.length === 0 ? `
+                            <div class="p-8 text-center text-slate-400 text-sm">Chưa có biên bản kiểm kê nào được gửi.</div>
+                        ` : myReports.map(rep => {
+                            const repGood = (rep.items || []).filter(i => i.status === 'Tốt').length;
+                            const repBad = (rep.items || []).length - repGood;
+                            return `
+                                <div class="p-4 hover:bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="font-mono text-xs font-bold text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-lg">${rep.id}</span>
+                                            <span class="font-bold text-slate-900 text-sm">${rep.period}</span>
+                                            <span class="text-xs text-slate-500"><i class="fa-regular fa-clock mr-1"></i>${rep.inspectTime} ngày ${rep.inspectDate}</span>
+                                        </div>
+                                        <div class="text-xs text-slate-600 mt-1.5">
+                                            Tổng: <b>${(rep.items || []).length}</b> hạng mục • Tốt: <b class="text-emerald-700">${repGood}</b> • Hư hỏng/Cần sửa: <b class="${repBad > 0 ? 'text-rose-600' : 'text-slate-600'}">${repBad}</b>
+                                        </div>
+                                        <div class="text-xs text-slate-500 italic mt-1">"${rep.summaryNote}"</div>
+                                    </div>
+                                    <div class="flex items-center gap-2 shrink-0">
+                                        <button type="button" onclick="printGVCNClassReport('${rep.id}')"
+                                            class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-xs font-semibold transition">
+                                            <i class="fa-solid fa-print mr-1"></i>In Biên bản
+                                        </button>
+                                        <button type="button" onclick="exportGVCNClassReportWord('${rep.id}')"
+                                            class="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold transition">
+                                            <i class="fa-solid fa-file-word mr-1"></i>Xuất Word
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function handleGVCNSubmitClassReport(e, classDeptId) {
+            e.preventDefault();
+            const user = STATE.currentUser;
+            const classDept = getDeptById(classDeptId);
+            const classAssets = ASSETS.filter(a => a.departmentId === classDeptId && a.status !== 'Đã thanh lý');
+
+            const period = document.getElementById('gvcn-period').value;
+            const inspectDate = document.getElementById('gvcn-date').value;
+            const inspectTime = document.getElementById('gvcn-time').value;
+            const summaryNote = document.getElementById('gvcn-summary-note').value.trim();
+
+            const reportItems = classAssets.map(a => {
+                const qtyVal = parseInt(document.getElementById(`gvcn-qty-${a.id}`)?.value, 10);
+                const stVal = document.getElementById(`gvcn-st-${a.id}`)?.value || a.status;
+                const noteVal = (document.getElementById(`gvcn-note-${a.id}`)?.value || '').trim();
+
+                // Cập nhật trạng thái & số lượng thực tế vào tài sản lớp
+                if (!isNaN(qtyVal) && qtyVal >= 0) a.quantity = qtyVal;
+                a.status = stVal;
+                if (period.toLowerCase().includes('đầu năm')) a.startYearStatus = stVal;
+                if (period.toLowerCase().includes('cuối năm')) a.endYearStatus = stVal;
+
+                if (!a.inspectionLogs) a.inspectionLogs = [];
+                a.inspectionLogs.unshift({
+                    date: `${inspectDate} ${inspectTime}`,
+                    inspector: `${user.name} (GVCN - ${user.phone})`,
+                    status: stVal,
+                    checkedCount: stVal === 'Tốt' ? INSPECTION_CHECKLIST_ITEMS.length : 3,
+                    note: `[${period}] ${noteVal || summaryNote}`
+                });
+
+                return {
+                    assetId: a.id,
+                    code: a.code,
+                    name: a.name,
+                    quantity: a.quantity,
+                    unit: a.unit,
+                    status: stVal,
+                    note: noteVal || 'Bình thường'
+                };
+            });
+
+            const repId = `KKL-${inspectDate.slice(0, 4)}-${String(CLASS_INVENTORY_REPORTS.length + 1).padStart(3, '0')}`;
+            CLASS_INVENTORY_REPORTS.unshift({
+                id: repId,
+                classDeptId,
+                className: classDept.name,
+                period,
+                inspectDate,
+                inspectTime,
+                teacherName: user.name,
+                teacherPhone: user.phone,
+                summaryNote,
+                items: reportItems
+            });
+
+            saveAssetsToStorage();
+            saveClassReportsToStorage();
+            showToast(`Đã lưu biên bản kiểm kê ${repId} và gửi báo cáo ${classDept.name} thành công!`, "success");
+            renderGVCNClassInventoryView(document.getElementById('main-content'));
+        }
+
+        function buildGVCNReportOfficialHTML(rep) {
+            const dept = getDeptById(rep.classDeptId);
+            return `
+                <div style="display:flex; justify-content:space-between; margin-bottom:18px; text-align:center;">
+                    <div style="width:46%;">
+                        <div style="font-size:12px;">SỞ GIÁO DỤC VÀ ĐÀO TẠO TỈNH NINH BÌNH</div>
+                        <div style="font-weight:bold; font-size:13px;">TRƯỜNG THPT GIA VIỄN B</div>
+                        <div style="font-size:12px; margin-top:2px;">${rep.className} (${dept.code})</div>
+                    </div>
+                    <div style="width:52%;">
+                        <div style="font-weight:bold; font-size:13px;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+                        <div style="font-weight:bold; font-size:13px;">Độc lập - Tự do - Hạnh phúc</div>
+                        <div style="font-style:italic; font-size:12px; margin-top:4px;">Ninh Bình, ngày ${rep.inspectDate}</div>
+                    </div>
+                </div>
+                <div style="text-align:center; margin-bottom:14px;">
+                    <div style="font-weight:bold; font-size:15px;">BIÊN BẢN KIỂM KÊ & BÁO CÁO THIẾT BỊ LỚP HỌC</div>
+                    <div style="font-style:italic; font-size:12px;">Đợt: ${rep.period} — Thời điểm kiểm kê: ${rep.inspectTime} ngày ${rep.inspectDate} (Mã: ${rep.id})</div>
+                </div>
+                <p style="margin-bottom:8px;"><b>Giáo viên chủ nhiệm thực hiện:</b> ${rep.teacherName} (SĐT: ${rep.teacherPhone}) — <b>Vị trí phòng:</b> ${dept.area}</p>
+                <table>
+                    <thead>
+                        <tr style="background:#f3f4f6;">
+                            <th>STT</th>
+                            <th>Mã TB</th>
+                            <th>Tên thiết bị trong lớp</th>
+                            <th>ĐVT</th>
+                            <th>SL thực tế</th>
+                            <th>Tình trạng</th>
+                            <th>Ghi chú</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${(rep.items || []).map((it, idx) => `
+                            <tr>
+                                <td style="text-align:center;">${idx + 1}</td>
+                                <td>${it.code}</td>
+                                <td>${it.name}</td>
+                                <td style="text-align:center;">${it.unit}</td>
+                                <td style="text-align:center; font-weight:bold;">${it.quantity}</td>
+                                <td style="text-align:center;">${it.status}</td>
+                                <td>${it.note || ''}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+                <p style="margin-top:10px;"><b>Nhận xét & Đề xuất của GVCN:</b> ${rep.summaryNote}</p>
+                <div style="display:flex; justify-content:space-between; text-align:center; margin-top:26px;">
+                    <div style="width:45%;">
+                        <div style="font-weight:bold;">GIÁO VIÊN CHỦ NHIỆM</div>
+                        <div style="font-style:italic; font-size:11px;">(Ký, ghi rõ họ tên)</div>
+                        <div style="height:55px;"></div>
+                        <div style="font-weight:bold;">${rep.teacherName}</div>
+                    </div>
+                    <div style="width:45%;">
+                        <div style="font-weight:bold;">XÁC NHẬN BAN GIÁM HIỆU</div>
+                        <div style="font-style:italic; font-size:11px;">(Ký, ghi rõ họ tên)</div>
+                        <div style="height:55px;"></div>
+                        <div>..............................</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function printGVCNClassReport(reportId) {
+            const rep = CLASS_INVENTORY_REPORTS.find(r => r.id === reportId);
+            if (!rep) return;
+            const printArea = document.getElementById('print-area');
+            printArea.innerHTML = `<div class="official-doc">${buildGVCNReportOfficialHTML(rep)}</div>`;
+            printArea.classList.remove('hidden');
+            window.print();
+            setTimeout(() => printArea.classList.add('hidden'), 500);
+        }
+
+        function exportGVCNClassReportWord(reportId) {
+            const rep = CLASS_INVENTORY_REPORTS.find(r => r.id === reportId);
+            if (!rep) return;
+            const htmlDoc = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head><meta charset='utf-8'><title>Bien Ban Kiem Ke Lop</title>
+                <style>body{font-family:'Times New Roman',serif;font-size:13pt;}table{border-collapse:collapse;width:100%;}th,td{border:1px solid #000;padding:5px;font-size:11pt;}</style></head>
+                <body>${buildGVCNReportOfficialHTML(rep)}</body></html>
+            `;
+            const blob = new Blob(['\ufeff', htmlDoc], { type: 'application/msword' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `Bien_Ban_Kiem_Ke_${rep.id}_${rep.classDeptId}.doc`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast(`Đã xuất Biên bản kiểm kê lớp ${rep.id} ra file Word (.doc)!`, "success");
+        }
+
+        function exportGVCNClassInventoryExcel(classDeptId) {
+            if (typeof XLSX === 'undefined') {
+                showToast("Thư viện Excel chưa sẵn sàng!", "error");
+                return;
+            }
+            const dept = getDeptById(classDeptId);
+            const items = ASSETS.filter(a => a.departmentId === classDeptId && a.status !== 'Đã thanh lý');
+            const rows = [
+                [`KIỂM KÊ THIẾT BỊ ${dept.name.toUpperCase()} (${dept.code}) - TRƯỜNG THPT GIA VIỄN B`],
+                [`GVCN: ${STATE.currentUser ? STATE.currentUser.name : dept.manager}`, `Ngày xuất: ${new Date().toISOString().split('T')[0]}`],
+                [""],
+                ["STT", "Mã TB", "Tên thiết bị", "Nhóm", "ĐVT", "Số lượng", "Tình trạng đầu năm", "Tình trạng hiện tại", "Tình trạng cuối năm"],
+                ...items.map((a, i) => [i + 1, a.code, a.name, a.category, a.unit, a.quantity, a.startYearStatus || a.status, a.status, a.endYearStatus || a.status])
+            ];
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet(rows);
+            ws['!cols'] = [{ wch: 6 }, { wch: 16 }, { wch: 42 }, { wch: 24 }, { wch: 8 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 18 }];
+            XLSX.utils.book_append_sheet(wb, ws, "Kiem_Ke_Lop");
+            XLSX.writeFile(wb, `Kiem_Ke_Thiet_Bi_${dept.code}_THPT_Gia_Vien_B.xlsx`);
+            showToast(`Đã xuất file Excel kiểm kê ${dept.name}!`, "success");
+        }
+
+        /**
+         * =====================================================================
          * PHẦN 6: MENU 2 - ĐĂNG KÍ MƯỢN / TRẢ THIẾT BỊ
          * =====================================================================
          */
         function renderBorrowView(container) {
             const user = STATE.currentUser;
             const isAdmin = user && user.role === 'admin';
-            const borrowableAssets = ASSETS.filter(a => a.status !== 'Đã thanh lý' && a.status !== 'Chờ thanh lý');
+            const borrowableAssets = ASSETS.filter(a => a.status !== 'Đã thanh lý' && a.status !== 'Chờ thanh lý' && canUserViewAsset(user, a));
             const preselected = STATE.preselectedBorrowAssetId || '';
             const preselectedAsset = preselected ? getAssetById(preselected) : null;
             const today = new Date().toISOString().split('T')[0];
 
-            const allSubjects = [...TT39_SUBJECTS, ...OTHER_CATEGORIES];
+            const lockedBorrowSubject = (user && (user.role === 'gvbm' || user.role === 'gv_phongbm') && user.assignedSubject) ? user.assignedSubject : null;
+            const allSubjects = lockedBorrowSubject ? [lockedBorrowSubject] : [...TT39_SUBJECTS, ...OTHER_CATEGORIES];
             const teacherOptions = Array.from(new Set([
                 ...USERS_DB.map(u => u.name),
                 ...BORROW_RECORDS.map(r => r.teacherName)
@@ -2375,8 +2976,9 @@
 
             STATE.currentUser = found;
             saveSessionPhone(found.phone);
-            showToast(`Đăng nhập thành công: ${found.name} (${found.role === 'admin' ? 'Quản trị viên' : 'Giáo viên'})`, "success");
-            navigateTo(found.role === 'admin' ? 'admin_users' : 'catalog_tt39');
+            const rMeta = getUserRoleMeta(found);
+            showToast(`Đăng nhập thành công: ${found.name} (${rMeta.label})`, "success");
+            navigateTo(getDefaultTabForUser(found));
         }
 
         function handleLogout() {
@@ -2403,7 +3005,10 @@
                 return true;
             });
 
-            const totalTeachers = USERS_DB.filter(u => u.role === 'teacher').length;
+            const totalGVCN = USERS_DB.filter(u => u.role === 'gvcn').length;
+            const totalLabMgr = USERS_DB.filter(u => u.role === 'gv_phongbm').length;
+            const totalGVBM = USERS_DB.filter(u => u.role === 'gvbm').length;
+            const totalTeachers = totalGVCN + totalLabMgr + totalGVBM;
             const totalAdmins = USERS_DB.filter(u => u.role === 'admin').length;
             const lockedCount = USERS_DB.filter(u => u.active === false).length;
 
@@ -2470,17 +3075,45 @@
                                 </div>
                                 <div class="grid grid-cols-2 gap-3">
                                     <div>
-                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Vai trò *</label>
-                                        <select id="new-user-role" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
-                                            <option value="teacher">Giáo viên</option>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Vai trò phân quyền *</label>
+                                        <select id="new-user-role" onchange="toggleUserRoleScopeFields('new')" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white outline-none">
+                                            <option value="gvbm" selected>Giáo viên bộ môn</option>
+                                            <option value="gv_phongbm">GV phụ trách phòng BM</option>
+                                            <option value="gvcn">GV Chủ nhiệm (GVCN)</option>
                                             <option value="admin">Quản trị (Admin)</option>
                                         </select>
                                     </div>
                                     <div>
-                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Chức vụ / Môn *</label>
-                                        <input type="text" id="new-user-title" required placeholder="VD: GV Toán học"
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Chức vụ *</label>
+                                        <input type="text" id="new-user-title" required placeholder="VD: Giáo viên Vật lí"
                                             class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-primary-500">
                                     </div>
+                                </div>
+
+                                <!-- Phân công môn học (hiện mặc định cho GV bộ môn & GV phụ trách phòng BM) -->
+                                <div id="new-scope-subject-wrap">
+                                    <label class="block text-xs font-semibold text-blue-700 mb-1">
+                                        <i class="fa-solid fa-book-open mr-1"></i>Môn học phụ trách (Chỉ xem TB môn này) *
+                                    </label>
+                                    <select id="new-user-subject" class="w-full px-3 py-2.5 rounded-xl border border-blue-300 bg-blue-50/40 text-xs sm:text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500">
+                                        ${TT39_SUBJECTS.map(s => `<option value="${s}">${s}</option>`).join('')}
+                                    </select>
+                                </div>
+
+                                <!-- Phân công phòng bộ môn (chỉ hiện khi chọn GV phụ trách phòng BM) -->
+                                <div id="new-scope-lab-wrap" class="hidden">
+                                    <label class="block text-xs font-semibold text-emerald-700 mb-1">Phòng học bộ môn phụ trách *</label>
+                                    <select id="new-user-lab-id" class="w-full px-3 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50/40 text-xs sm:text-sm outline-none">
+                                        ${DEPARTMENTS.map(d => `<option value="${d.id}">[${d.code}] ${d.name}</option>`).join('')}
+                                    </select>
+                                </div>
+
+                                <!-- Phân công lớp chủ nhiệm (chỉ hiện khi chọn GVCN) -->
+                                <div id="new-scope-class-wrap" class="hidden">
+                                    <label class="block text-xs font-semibold text-purple-700 mb-1">Lớp chủ nhiệm phụ trách (Kiểm kê lớp) *</label>
+                                    <select id="new-user-class-id" class="w-full px-3 py-2.5 rounded-xl border border-purple-300 bg-purple-50/40 text-xs sm:text-sm outline-none">
+                                        ${DEPARTMENTS.map(d => `<option value="${d.id}">[${d.code}] ${d.name}</option>`).join('')}
+                                    </select>
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Tổ chuyên môn / Phòng ban *</label>
@@ -2510,8 +3143,10 @@
                                     <select onchange="STATE.adminUserRoleFilter=this.value; renderAdminUsersView(document.getElementById('main-content'))"
                                         class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white outline-none">
                                         <option value="ALL" ${roleFilter === 'ALL' ? 'selected' : ''}>Tất cả vai trò</option>
-                                        <option value="teacher" ${roleFilter === 'teacher' ? 'selected' : ''}>Giáo viên</option>
-                                        <option value="admin" ${roleFilter === 'admin' ? 'selected' : ''}>Admin</option>
+                                        <option value="gvcn" ${roleFilter === 'gvcn' ? 'selected' : ''}>GV Chủ nhiệm (${totalGVCN})</option>
+                                        <option value="gv_phongbm" ${roleFilter === 'gv_phongbm' ? 'selected' : ''}>GV phụ trách phòng BM (${totalLabMgr})</option>
+                                        <option value="gvbm" ${roleFilter === 'gvbm' ? 'selected' : ''}>GV Bộ môn (${totalGVBM})</option>
+                                        <option value="admin" ${roleFilter === 'admin' ? 'selected' : ''}>Admin (${totalAdmins})</option>
                                     </select>
                                 </div>
                                 <span class="text-xs text-slate-500 font-medium">Hiển thị <b>${filteredUsers.length}</b> tài khoản</span>
@@ -2553,9 +3188,15 @@
                                                     </td>
                                                     <td class="py-3.5 px-4 text-xs text-slate-700">${u.dept || '---'}</td>
                                                     <td class="py-3.5 px-4 text-center whitespace-nowrap">
-                                                        <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${u.role === 'admin' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-700'}">
-                                                            ${u.role === 'admin' ? 'ADMIN' : 'GIÁO VIÊN'}
-                                                        </span>
+                                                        ${(() => {
+                                                            const rm = getUserRoleMeta(u);
+                                                            return `
+                                                                <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${rm.tableBadgeCls || 'bg-blue-100 text-blue-700'}">
+                                                                    ${rm.shortLabel}
+                                                                </span>
+                                                                <div class="text-[10px] text-slate-600 font-medium mt-0.5">${rm.scopeText}</div>
+                                                            `;
+                                                        })()}
                                                         <div class="mt-1">
                                                             <span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border ${isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}">
                                                                 ${isActive ? 'Hoạt động' : 'Đã khóa'}
@@ -2598,6 +3239,16 @@
             if (el) el.value = pass;
         }
 
+        function toggleUserRoleScopeFields(prefix) {
+            const role = document.getElementById(`${prefix}-user-role`)?.value || 'gvcn';
+            const clsWrap = document.getElementById(`${prefix}-scope-class-wrap`);
+            const subWrap = document.getElementById(`${prefix}-scope-subject-wrap`);
+            const labWrap = document.getElementById(`${prefix}-scope-lab-wrap`);
+            if (clsWrap) clsWrap.classList.toggle('hidden', role !== 'gvcn');
+            if (subWrap) subWrap.classList.toggle('hidden', role !== 'gvbm' && role !== 'gv_phongbm');
+            if (labWrap) labWrap.classList.toggle('hidden', role !== 'gv_phongbm');
+        }
+
         function handleAdminAddUser(e) {
             e.preventDefault();
             const name = document.getElementById('new-user-name').value.trim();
@@ -2612,7 +3263,7 @@
                 return;
             }
 
-            USERS_DB.push({
+            const newUserObj = {
                 phone,
                 password,
                 name,
@@ -2621,9 +3272,19 @@
                 dept,
                 active: true,
                 createdAt: new Date().toISOString().split('T')[0]
-            });
+            };
+            if (role === 'gvcn') {
+                newUserObj.assignedClassId = document.getElementById('new-user-class-id')?.value || 'PB07';
+            } else if (role === 'gv_phongbm') {
+                newUserObj.assignedSubject = document.getElementById('new-user-subject')?.value || TT39_SUBJECTS[0];
+                newUserObj.assignedLabId = document.getElementById('new-user-lab-id')?.value || 'PB02';
+            } else if (role === 'gvbm') {
+                newUserObj.assignedSubject = document.getElementById('new-user-subject')?.value || TT39_SUBJECTS[0];
+            }
+
+            USERS_DB.push(newUserObj);
             saveUsersToStorage();
-            showToast(`Đã tạo tài khoản ${role === 'admin' ? 'Admin' : 'Giáo viên'} cho ${name} (${phone})!`, "success");
+            showToast(`Đã tạo tài khoản ${getUserRoleMeta(newUserObj).label} cho ${name} (${phone})!`, "success");
             renderAdminUsersView(document.getElementById('main-content'));
         }
 
@@ -2655,12 +3316,32 @@
                                 <input type="text" id="edit-user-password" value="${u.password}" required minlength="4" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-mono outline-none">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">Vai trò</label>
-                                <select id="edit-user-role" ${isSelf ? 'disabled' : ''} class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none disabled:bg-slate-100">
-                                    <option value="teacher" ${u.role === 'teacher' ? 'selected' : ''}>Giáo viên</option>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Vai trò phân quyền</label>
+                                <select id="edit-user-role" onchange="toggleUserRoleScopeFields('edit')" ${isSelf ? 'disabled' : ''} class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white outline-none disabled:bg-slate-100">
+                                    <option value="gvcn" ${u.role === 'gvcn' ? 'selected' : ''}>GV Chủ nhiệm (GVCN)</option>
+                                    <option value="gv_phongbm" ${u.role === 'gv_phongbm' ? 'selected' : ''}>GV phụ trách phòng BM</option>
+                                    <option value="gvbm" ${u.role === 'gvbm' ? 'selected' : ''}>Giáo viên bộ môn</option>
                                     <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Quản trị (Admin)</option>
                                 </select>
                             </div>
+                        </div>
+                        <div id="edit-scope-class-wrap" class="${u.role === 'gvcn' ? '' : 'hidden'}">
+                            <label class="block text-xs font-semibold text-purple-700 mb-1">Lớp chủ nhiệm phụ trách</label>
+                            <select id="edit-user-class-id" class="w-full px-3 py-2.5 rounded-xl border border-purple-300 bg-purple-50/40 text-xs sm:text-sm outline-none">
+                                ${DEPARTMENTS.map(d => `<option value="${d.id}" ${u.assignedClassId === d.id ? 'selected' : ''}>[${d.code}] ${d.name}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div id="edit-scope-subject-wrap" class="${(u.role === 'gvbm' || u.role === 'gv_phongbm') ? '' : 'hidden'}">
+                            <label class="block text-xs font-semibold text-blue-700 mb-1">Môn học giảng dạy (TT39)</label>
+                            <select id="edit-user-subject" class="w-full px-3 py-2.5 rounded-xl border border-blue-300 bg-blue-50/40 text-xs sm:text-sm outline-none">
+                                ${TT39_SUBJECTS.map(s => `<option value="${s}" ${u.assignedSubject === s ? 'selected' : ''}>${s}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div id="edit-scope-lab-wrap" class="${u.role === 'gv_phongbm' ? '' : 'hidden'}">
+                            <label class="block text-xs font-semibold text-emerald-700 mb-1">Phòng thực hành bộ môn phụ trách</label>
+                            <select id="edit-user-lab-id" class="w-full px-3 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50/40 text-xs sm:text-sm outline-none">
+                                ${DEPARTMENTS.map(d => `<option value="${d.id}" ${u.assignedLabId === d.id ? 'selected' : ''}>[${d.code}] ${d.name}</option>`).join('')}
+                            </select>
                         </div>
                         <div class="grid grid-cols-2 gap-3">
                             <div>
@@ -2719,6 +3400,23 @@
             u.role = document.getElementById('edit-user-role').value;
             u.title = document.getElementById('edit-user-title').value.trim();
             u.dept = document.getElementById('edit-user-dept').value.trim();
+            if (u.role === 'gvcn') {
+                u.assignedClassId = document.getElementById('edit-user-class-id')?.value || 'PB07';
+                delete u.assignedSubject;
+                delete u.assignedLabId;
+            } else if (u.role === 'gv_phongbm') {
+                u.assignedSubject = document.getElementById('edit-user-subject')?.value || TT39_SUBJECTS[0];
+                u.assignedLabId = document.getElementById('edit-user-lab-id')?.value || 'PB02';
+                delete u.assignedClassId;
+            } else if (u.role === 'gvbm') {
+                u.assignedSubject = document.getElementById('edit-user-subject')?.value || TT39_SUBJECTS[0];
+                delete u.assignedClassId;
+                delete u.assignedLabId;
+            } else {
+                delete u.assignedClassId;
+                delete u.assignedSubject;
+                delete u.assignedLabId;
+            }
 
             syncPhoneReferences(oldPhone, newPhone, newName);
             saveUsersToStorage();
@@ -4679,7 +5377,9 @@
                 const totalQRScans = ASSETS.reduce((s, a) => s + (a.inspectionLogs || []).length, 0);
 
                 // Tổng hợp theo từng môn học / nhóm thiết bị
-                const allCats = [...TT39_SUBJECTS, ...OTHER_CATEGORIES];
+                const lockedBatchSub = (STATE.currentUser && (STATE.currentUser.role === 'gvbm' || STATE.currentUser.role === 'gv_phongbm') && STATE.currentUser.assignedSubject) ? STATE.currentUser.assignedSubject : null;
+            if (lockedBatchSub) QR_BATCH_STATE.catFilter = lockedBatchSub;
+            const allCats = lockedBatchSub ? [lockedBatchSub] : [...TT39_SUBJECTS, ...OTHER_CATEGORIES];
                 const catRows = allCats.map((cat, idx) => {
                     const items = activeAssets.filter(a => a.category === cat);
                     if (items.length === 0) return '';
@@ -5155,57 +5855,378 @@
             setTimeout(() => printArea.classList.add('hidden'), 500);
         }
 
-        // In tem mã QR hàng loạt cho nhiều thiết bị
-        function openBatchQRPrintModal() {
-            const active = ASSETS.filter(a => a.status !== 'Đã thanh lý');
+        // =====================================================================
+        // SINH MÃ QR & XUẤT BẢNG MÃ QR THEO BẢNG ĐỂ IN DÁN VÀO SẢN PHẨM
+        // =====================================================================
+        const QR_BATCH_STATE = {
+            selectedIds: new Set(),
+            qtyMode: 'one', // 'one' (1 tem/mã) | 'actual' (theo số lượng thực tế)
+            cols: 3, // 2 | 3 | 4 cột trên khổ A4
+            deptFilter: 'ALL',
+            catFilter: 'ALL',
+            search: '',
+            qrDataUrlCache: {}
+        };
+
+        function openBatchQRPrintModal(defaultDeptId = 'ALL') {
+            const active = ASSETS.filter(a => a.status !== 'Đã thanh lý' && canUserViewAsset(STATE.currentUser, a));
+            QR_BATCH_STATE.selectedIds = new Set(active.map(a => a.id));
+            QR_BATCH_STATE.deptFilter = defaultDeptId || 'ALL';
+            QR_BATCH_STATE.catFilter = 'ALL';
+            QR_BATCH_STATE.search = '';
+            QR_BATCH_STATE.qtyMode = 'one';
+            QR_BATCH_STATE.cols = 3;
+
+            const allCats = [...TT39_SUBJECTS, ...OTHER_CATEGORIES];
+
             openModal(`
-                <div class="p-6 flex flex-col max-h-[90vh]">
-                    <div class="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
-                        <div>
-                            <h3 class="text-lg font-bold text-slate-900">In Tem Mã QR Hàng Loạt (${active.length} thiết bị)</h3>
-                            <p class="text-xs text-slate-500">Hệ thống đã tự động sinh mã QR cho toàn bộ danh mục thiết bị trong nhà trường.</p>
-                        </div>
-                        <button onclick="closeModal()" class="p-2 text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
-                    </div>
-                    <div id="batch-qr-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 overflow-y-auto py-4">
-                        ${active.map(a => `
-                            <div class="border border-slate-300 rounded-xl p-3 flex items-center gap-3 bg-white">
-                                <div id="batch-qr-${a.id}" class="w-20 h-20 shrink-0"></div>
-                                <div class="min-w-0">
-                                    <div class="font-mono font-bold text-xs text-slate-900">${a.code}</div>
-                                    <div class="text-xs font-semibold text-slate-800 line-clamp-2 leading-tight mt-0.5">${a.name}</div>
-                                    <div class="text-[10px] text-slate-500 mt-1">${getDeptById(a.departmentId).code} • ${a.sourceType === 'TT39' ? 'TT39' : 'CSVC'}</div>
-                                </div>
+                <div class="flex flex-col max-h-[92vh]">
+                    <!-- Header -->
+                    <div class="px-6 py-4 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex items-center justify-between gap-3 shrink-0">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/40 text-amber-300 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-table-cells text-lg"></i>
                             </div>
-                        `).join('')}
+                            <div>
+                                <h3 class="text-base sm:text-lg font-bold">Sinh Mã QR & Xuất Bảng Tem In Dán Sản Phẩm</h3>
+                                <p class="text-xs text-slate-300 mt-0.5">Chọn thiết bị, tùy chỉnh số cột bảng A4, in trực tiếp hoặc xuất file Word / HTML có viền cắt dán</p>
+                            </div>
+                        </div>
+                        <button onclick="closeModal()" class="p-2 text-white/80 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
                     </div>
-                    <div class="pt-3 border-t border-slate-100 flex justify-end gap-2 shrink-0">
-                        <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold">Đóng</button>
-                        <button onclick="executeBatchQRPrint()" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold">
-                            <i class="fa-solid fa-print mr-1.5"></i>In toàn bộ tem QR
-                        </button>
+
+                    <!-- Thanh công cụ lọc & tùy chọn bảng in -->
+                    <div class="p-4 bg-slate-50 border-b border-slate-200 space-y-3 shrink-0">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                            <input type="text" id="bqr-search" oninput="QR_BATCH_STATE.search=this.value; renderBatchQRTablePreview()"
+                                placeholder="Tìm mã TB, tên sản phẩm..."
+                                class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs outline-none focus:ring-2 focus:ring-primary-500">
+                            <select id="bqr-dept" onchange="QR_BATCH_STATE.deptFilter=this.value; renderBatchQRTablePreview()"
+                                class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs outline-none">
+                                <option value="ALL">-- Tất cả Phòng / Lớp --</option>
+                                ${DEPARTMENTS.map(d => `<option value="${d.id}" ${QR_BATCH_STATE.deptFilter === d.id ? 'selected' : ''}>[${d.code}] ${d.name}</option>`).join('')}
+                            </select>
+                            <select id="bqr-cat" onchange="QR_BATCH_STATE.catFilter=this.value; renderBatchQRTablePreview()"
+                                class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs outline-none">
+                                <option value="ALL">-- Tất cả Môn / Nhóm --</option>
+                                ${allCats.map(c => `<option value="${c}">${c}</option>`).join('')}
+                            </select>
+                            <select id="bqr-cols" onchange="QR_BATCH_STATE.cols=parseInt(this.value,10)||3; renderBatchQRTablePreview()"
+                                class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold outline-none">
+                                <option value="2">Bảng 2 cột (Tem lớn)</option>
+                                <option value="3" selected>Bảng 3 cột (Tem vừa - Chuẩn A4)</option>
+                                <option value="4">Bảng 4 cột (Tem nhỏ tiết kiệm)</option>
+                            </select>
+                            <select id="bqr-qty-mode" onchange="QR_BATCH_STATE.qtyMode=this.value; renderBatchQRTablePreview()"
+                                class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold outline-none">
+                                <option value="one" selected>1 tem / mỗi mã sản phẩm</option>
+                                <option value="actual">Đủ tem theo SL thực tế</option>
+                            </select>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="toggleAllBatchQRSelection(true)"
+                                    class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold transition">
+                                    <i class="fa-regular fa-square-check mr-1 text-emerald-600"></i>Chọn tất cả đang lọc
+                                </button>
+                                <button type="button" onclick="toggleAllBatchQRSelection(false)"
+                                    class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold transition">
+                                    <i class="fa-regular fa-square mr-1 text-slate-400"></i>Bỏ chọn
+                                </button>
+                            </div>
+                            <span id="bqr-summary-badge" class="font-semibold text-primary-700 bg-blue-50 border border-blue-200 px-3 py-1 rounded-full"></span>
+                        </div>
+                    </div>
+
+                    <!-- Vùng xem trước dạng BẢNG tem QR -->
+                    <div id="batch-qr-table-preview" class="flex-1 overflow-y-auto p-4 sm:p-5 bg-slate-100/80">
+                        <!-- Render bằng JS -->
+                    </div>
+
+                    <!-- Thanh nút xuất & in -->
+                    <div class="px-5 py-3.5 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                        <span class="text-[11px] text-slate-500">
+                            <i class="fa-solid fa-scissors mr-1 text-slate-400"></i>Viền đứt nét giúp cắt dán nhanh lên từng thiết bị/sản phẩm.
+                        </span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50">
+                                Đóng
+                            </button>
+                            <button type="button" onclick="exportBatchQRWordTable()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs transition">
+                                <i class="fa-solid fa-file-word mr-1.5"></i>Xuất bảng Word (.doc)
+                            </button>
+                            <button type="button" onclick="exportBatchQRHtmlTable()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition">
+                                <i class="fa-solid fa-file-code mr-1.5"></i>Xuất bảng HTML in
+                            </button>
+                            <button type="button" onclick="executeBatchQRPrint()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition">
+                                <i class="fa-solid fa-print mr-1.5"></i>In bảng tem QR (A4)
+                            </button>
+                        </div>
                     </div>
                 </div>
-            `, "max-w-4xl");
+            `, "max-w-5xl");
 
-            setTimeout(() => {
-                active.forEach(a => {
-                    const el = document.getElementById(`batch-qr-${a.id}`);
-                    if (el && typeof QRCode !== 'undefined') {
-                        new QRCode(el, { text: buildAssetQRUrl(a), width: 78, height: 78, correctLevel: QRCode.CorrectLevel.L });
-                    }
+            renderBatchQRTablePreview();
+        }
+
+        function getFilteredBatchQRAssets() {
+            const q = (QR_BATCH_STATE.search || '').trim().toLowerCase();
+            return ASSETS.filter(a => {
+                if (a.status === 'Đã thanh lý') return false;
+                if (!canUserViewAsset(STATE.currentUser, a)) return false;
+                if (QR_BATCH_STATE.deptFilter !== 'ALL' && a.departmentId !== QR_BATCH_STATE.deptFilter) return false;
+                if (QR_BATCH_STATE.catFilter !== 'ALL' && a.category !== QR_BATCH_STATE.catFilter) return false;
+                if (q && !a.name.toLowerCase().includes(q) && !a.code.toLowerCase().includes(q) && !a.category.toLowerCase().includes(q)) return false;
+                return true;
+            });
+        }
+
+        function toggleAllBatchQRSelection(selectAll) {
+            const visible = getFilteredBatchQRAssets();
+            visible.forEach(a => {
+                if (selectAll) QR_BATCH_STATE.selectedIds.add(a.id);
+                else QR_BATCH_STATE.selectedIds.delete(a.id);
+            });
+            renderBatchQRTablePreview();
+        }
+
+        function toggleSingleBatchQR(assetId, checked) {
+            if (checked) QR_BATCH_STATE.selectedIds.add(assetId);
+            else QR_BATCH_STATE.selectedIds.delete(assetId);
+            updateBatchQRSummary();
+        }
+
+        function updateBatchQRSummary() {
+            const visible = getFilteredBatchQRAssets();
+            const selected = visible.filter(a => QR_BATCH_STATE.selectedIds.has(a.id));
+            const totalStickers = selected.reduce((sum, a) => {
+                return sum + (QR_BATCH_STATE.qtyMode === 'actual' ? Math.max(1, a.quantity || 1) : 1);
+            }, 0);
+            const badge = document.getElementById('bqr-summary-badge');
+            if (badge) {
+                badge.innerHTML = `Đã chọn <b>${selected.length}/${visible.length}</b> sản phẩm • Tổng <b>${totalStickers}</b> tem QR (${QR_BATCH_STATE.cols} cột)`;
+            }
+        }
+
+        // Sinh ảnh QR dạng PNG DataURL để nhúng trực tiếp vào bảng in, Word (.doc) & HTML
+        function generateQRCodeDataUrlSync(asset, size = 110) {
+            const cacheKey = `${asset.code}_${size}`;
+            if (QR_BATCH_STATE.qrDataUrlCache[cacheKey]) return QR_BATCH_STATE.qrDataUrlCache[cacheKey];
+            if (typeof QRCode === 'undefined') return '';
+
+            const tempDiv = document.createElement('div');
+            tempDiv.style.position = 'fixed';
+            tempDiv.style.left = '-9999px';
+            document.body.appendChild(tempDiv);
+
+            let dataUrl = '';
+            try {
+                new QRCode(tempDiv, {
+                    text: buildAssetQRUrl(asset),
+                    width: size,
+                    height: size,
+                    colorDark: "#0f172a",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.M
                 });
-            }, 80);
+                const canvas = tempDiv.querySelector('canvas');
+                const img = tempDiv.querySelector('img');
+                if (canvas) dataUrl = canvas.toDataURL('image/png');
+                else if (img && img.src) dataUrl = img.src;
+            } catch (e) {}
+            document.body.removeChild(tempDiv);
+            if (dataUrl) QR_BATCH_STATE.qrDataUrlCache[cacheKey] = dataUrl;
+            return dataUrl;
+        }
+
+        function renderBatchQRTablePreview() {
+            const wrap = document.getElementById('batch-qr-table-preview');
+            if (!wrap) return;
+            const visible = getFilteredBatchQRAssets();
+            updateBatchQRSummary();
+
+            if (visible.length === 0) {
+                wrap.innerHTML = `<div class="py-12 text-center text-slate-400 text-sm">Không có thiết bị nào phù hợp với điều kiện lọc.</div>`;
+                return;
+            }
+
+            const colClass = QR_BATCH_STATE.cols === 2
+                ? 'grid-cols-1 sm:grid-cols-2'
+                : (QR_BATCH_STATE.cols === 4 ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-4' : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3');
+
+            wrap.innerHTML = `
+                <div class="grid ${colClass} gap-3">
+                    ${visible.map(a => {
+                        const isChecked = QR_BATCH_STATE.selectedIds.has(a.id);
+                        const dept = getDeptById(a.departmentId);
+                        const copies = QR_BATCH_STATE.qtyMode === 'actual' ? Math.max(1, a.quantity || 1) : 1;
+                        const qrSrc = generateQRCodeDataUrlSync(a, 100);
+                        return `
+                            <label class="relative border-2 border-dashed ${isChecked ? 'border-primary-400 bg-white shadow-2xs' : 'border-slate-300 bg-slate-50/70 opacity-60'} rounded-xl p-3 flex items-center gap-3 cursor-pointer transition">
+                                <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSingleBatchQR('${a.id}', this.checked); this.closest('label').classList.toggle('opacity-60', !this.checked)"
+                                    class="absolute top-2.5 right-2.5 w-4 h-4 rounded text-primary-600">
+                                <div class="w-20 h-20 shrink-0 bg-white border border-slate-200 rounded-lg p-1 flex items-center justify-center">
+                                    ${qrSrc ? `<img src="${qrSrc}" alt="${a.code}" class="w-full h-full object-contain">` : '<span class="text-[10px] text-slate-400">QR</span>'}
+                                </div>
+                                <div class="min-w-0 pr-5">
+                                    <div class="text-[9px] font-bold uppercase tracking-wider text-primary-700">THPT GIA VIỄN B</div>
+                                    <div class="font-mono font-extrabold text-xs text-slate-900 mt-0.5">${a.code}</div>
+                                    <div class="text-[11px] font-semibold text-slate-800 line-clamp-2 leading-tight mt-0.5">${a.name}</div>
+                                    <div class="text-[10px] text-slate-500 mt-1">${dept.code} • Năm ${a.year}</div>
+                                    ${copies > 1 ? `<span class="inline-block mt-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">In ${copies} tem</span>` : ''}
+                                </div>
+                            </label>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        // Xây dựng HTML dạng <table> chuẩn A4 (có viền cắt đứt nét) để In trực tiếp, Xuất Word (.doc) hoặc Xuất HTML
+        function buildBatchQRPrintTableHTML() {
+            const visible = getFilteredBatchQRAssets();
+            const selected = visible.filter(a => QR_BATCH_STATE.selectedIds.has(a.id));
+            if (selected.length === 0) return null;
+
+            // Tạo danh sách từng tem (nhân bản theo số lượng nếu chọn chế độ 'actual')
+            const stickers = [];
+            selected.forEach(a => {
+                const copies = QR_BATCH_STATE.qtyMode === 'actual' ? Math.max(1, a.quantity || 1) : 1;
+                const qrSrc = generateQRCodeDataUrlSync(a, 110);
+                const dept = getDeptById(a.departmentId);
+                for (let i = 1; i <= copies; i++) {
+                    stickers.push({
+                        code: a.code,
+                        name: a.name,
+                        deptCode: dept.code,
+                        year: a.year,
+                        indexLabel: copies > 1 ? `(${i}/${copies})` : '',
+                        qrSrc
+                    });
+                }
+            });
+
+            const cols = QR_BATCH_STATE.cols || 3;
+            const colWidthPct = (100 / cols).toFixed(2);
+            const qrSizePx = cols === 2 ? 96 : (cols === 4 ? 68 : 80);
+            const fontSizePx = cols === 2 ? 12 : (cols === 4 ? 9.5 : 10.5);
+
+            let rowsHtml = '';
+            for (let i = 0; i < stickers.length; i += cols) {
+                rowsHtml += '<tr>';
+                for (let c = 0; c < cols; c++) {
+                    const st = stickers[i + c];
+                    if (st) {
+                        rowsHtml += `
+                            <td style="width:${colWidthPct}%; border:1px dashed #475569; padding:8px; vertical-align:middle; background:#ffffff;">
+                                <table style="width:100%; border-collapse:collapse; border:none;">
+                                    <tr>
+                                        <td style="width:${qrSizePx + 6}px; border:none; padding:0; vertical-align:middle; text-align:center;">
+                                            <img src="${st.qrSrc}" width="${qrSizePx}" height="${qrSizePx}" style="display:block; margin:0 auto;" />
+                                        </td>
+                                        <td style="border:none; padding:0 0 0 6px; vertical-align:middle; font-family:Arial,sans-serif; font-size:${fontSizePx}px; line-height:1.3; color:#0f172a;">
+                                            <div style="font-weight:bold; font-size:${Math.max(8, fontSizePx - 1.5)}px; color:#1d4ed8; text-transform:uppercase;">THPT GIA VIỄN B</div>
+                                            <div style="font-weight:bold; font-family:monospace; font-size:${fontSizePx + 1}px; margin-top:2px;">${st.code} ${st.indexLabel}</div>
+                                            <div style="font-weight:bold; margin-top:2px;">${st.name}</div>
+                                            <div style="color:#475569; margin-top:2px;">Phòng: ${st.deptCode} • Năm: ${st.year}</div>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                        `;
+                    } else {
+                        rowsHtml += `<td style="width:${colWidthPct}%; border:1px dashed #cbd5e1; padding:8px;"></td>`;
+                    }
+                }
+                rowsHtml += '</tr>';
+            }
+
+            return `
+                <div style="font-family:Arial,sans-serif;">
+                    <div style="text-align:center; margin-bottom:10px;">
+                        <div style="font-weight:bold; font-size:14px;">BẢNG TEM MÃ QR QUẢN LÝ CƠ SỞ VẬT CHẤT — TRƯỜNG THPT GIA VIỄN B</div>
+                        <div style="font-size:11px; color:#475569;">Tổng số: ${stickers.length} tem QR (${selected.length} loại thiết bị) — Cắt theo đường viền nét đứt để dán lên sản phẩm</div>
+                    </div>
+                    <table style="width:100%; border-collapse:collapse; table-layout:fixed;">
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+            `;
         }
 
         function executeBatchQRPrint() {
-            const grid = document.getElementById('batch-qr-grid');
-            if (!grid) return;
+            const tableHtml = buildBatchQRPrintTableHTML();
+            if (!tableHtml) {
+                showToast("Vui lòng chọn ít nhất 1 sản phẩm để in bảng tem QR!", "warning");
+                return;
+            }
             const printArea = document.getElementById('print-area');
-            printArea.innerHTML = `<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px;">${grid.innerHTML}</div>`;
+            printArea.innerHTML = tableHtml;
             printArea.classList.remove('hidden');
             window.print();
             setTimeout(() => printArea.classList.add('hidden'), 500);
+        }
+
+        function exportBatchQRWordTable() {
+            const tableHtml = buildBatchQRPrintTableHTML();
+            if (!tableHtml) {
+                showToast("Vui lòng chọn ít nhất 1 sản phẩm để xuất bảng tem QR!", "warning");
+                return;
+            }
+            const htmlDoc = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head><meta charset='utf-8'><title>Bang Tem Ma QR THPT Gia Vien B</title>
+                <style>@page { size: A4; margin: 1cm; } body { font-family: Arial, sans-serif; }</style></head>
+                <body>${tableHtml}</body></html>
+            `;
+            const blob = new Blob(['\ufeff', htmlDoc], { type: 'application/msword' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `Bang_Tem_QR_Dan_San_Pham_THPT_Gia_Vien_B.doc`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast("Đã xuất file Word (.doc) chứa Bảng tem mã QR thành công!", "success");
+        }
+
+        function exportBatchQRHtmlTable() {
+            const tableHtml = buildBatchQRPrintTableHTML();
+            if (!tableHtml) {
+                showToast("Vui lòng chọn ít nhất 1 sản phẩm để xuất bảng tem QR!", "warning");
+                return;
+            }
+            const standaloneHtml = `<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Bảng Tem Mã QR Dán Sản Phẩm - Trường THPT Gia Viễn B</title>
+<style>
+  @page { size: A4; margin: 10mm; }
+  body { font-family: Arial, sans-serif; margin: 16px; background: #f8fafc; }
+  .toolbar { margin-bottom: 14px; text-align: right; }
+  .btn { padding: 8px 16px; background: #0f172a; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
+  .sheet { background: #fff; padding: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
+  @media print { .toolbar { display: none; } body { margin: 0; background: #fff; } .sheet { box-shadow: none; padding: 0; } }
+</style>
+</head>
+<body>
+  <div class="toolbar"><button class="btn" onclick="window.print()">In Bảng Tem QR (A4)</button></div>
+  <div class="sheet">${tableHtml}</div>
+</body>
+</html>`;
+            const blob = new Blob([standaloneHtml], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `Bang_Tem_QR_In_Dan_THPT_Gia_Vien_B.html`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast("Đã xuất file HTML Bảng tem mã QR để in dán sản phẩm!", "success");
         }
 
         // 2. BẢNG MẪU TICK TÌNH TRẠNG SỬ DỤNG THIẾT BỊ KHI QUÉT MÃ QR (QUẢN LÝ TỪ XA)
@@ -5457,6 +6478,10 @@
             }
             const asset = getAssetById(code);
             if (asset) {
+                if (!canUserViewAsset(STATE.currentUser, asset)) {
+                    showToast(`Thiết bị ${asset.code} không thuộc phạm vi lớp/môn học bạn phụ trách!`, "error");
+                    return;
+                }
                 showToast(`Đã quét thành công mã thiết bị: ${asset.code}`, "success");
                 openRemoteInspectionModal(asset.id);
             } else {
@@ -5582,8 +6607,11 @@
 
         // Kho ảnh + mã QR để quét nhanh trực tiếp trên màn hình / điện thoại
         function openQuickQRGalleryModal(initialCategory = 'ALL') {
-            const active = ASSETS.filter(a => a.status !== 'Đã thanh lý');
-            const allCats = [...TT39_SUBJECTS, ...OTHER_CATEGORIES];
+            const user = STATE.currentUser;
+            const lockedSub = (user && (user.role === 'gvbm' || user.role === 'gv_phongbm') && user.assignedSubject) ? user.assignedSubject : null;
+            const active = ASSETS.filter(a => a.status !== 'Đã thanh lý' && canUserViewAsset(user, a));
+            const allCats = lockedSub ? [lockedSub] : [...TT39_SUBJECTS, ...OTHER_CATEGORIES];
+            if (lockedSub) initialCategory = lockedSub;
 
             openModal(`
                 <div class="flex flex-col max-h-[92vh]">
@@ -5649,6 +6677,7 @@
 
             const items = ASSETS.filter(a => {
                 if (a.status === 'Đã thanh lý') return false;
+                if (!canUserViewAsset(STATE.currentUser, a)) return false;
                 if (cat !== 'ALL' && a.category !== cat) return false;
                 if (deptId !== 'ALL' && a.departmentId !== deptId) return false;
                 if (q && !a.name.toLowerCase().includes(q) && !a.code.toLowerCase().includes(q) && !a.category.toLowerCase().includes(q)) return false;
@@ -6587,6 +7616,11 @@
                     YEARLY_CSVC_DATA = { ...YEARLY_CSVC_DATA, ...data.yearlyReport };
                     try { localStorage.setItem(YEARLY_CSVC_STORAGE_KEY, JSON.stringify(YEARLY_CSVC_DATA)); } catch (e) {}
                 }
+                const remoteClassReports = toArraySafe(data.classReports);
+                if (remoteClassReports) {
+                    CLASS_INVENTORY_REPORTS = remoteClassReports;
+                    try { localStorage.setItem(CLASS_REPORTS_STORAGE_KEY, JSON.stringify(CLASS_INVENTORY_REPORTS)); } catch (e) {}
+                }
 
                 renderSidebar();
                 // Không vẽ lại nếu người dùng đang gõ trong trang Cài đặt hoặc Modal đang mở
@@ -6626,6 +7660,7 @@
                 handovers: HANDOVER_RECORDS,
                 liquidations: LIQUIDATION_RECORDS,
                 yearlyReport: YEARLY_CSVC_DATA,
+                classReports: CLASS_INVENTORY_REPORTS,
                 updatedAt: new Date().toISOString()
             };
             FIREBASE_STATE.db.ref(FIREBASE_STATE.rootPath).set(payload)
@@ -6720,7 +7755,7 @@
             loadFirebaseConfigFromStorage();
             checkHashForFirebaseConfig();
             renderSidebar();
-            navigateTo('catalog_tt39');
+            navigateTo(getDefaultTabForUser(STATE.currentUser));
             checkHashForRemoteInspection();
             if (FIREBASE_STATE.config && FIREBASE_STATE.config.databaseURL) {
                 connectToFirebase(false);

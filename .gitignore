@@ -1,0 +1,16 @@
+# =====================================================================
+# CẤU HÌNH GIT IGNORE CHO HỆ THỐNG QUẢN LÝ CSVC THPT
+# =====================================================================
+# LƯU Ý QUAN TRỌNG KHI DÙNG GITHUB PAGES:
+# - Nếu bạn muốn GitHub Pages TỰ ĐỘNG KẾT NỐI Firebase cho tất cả các trường:
+#   GIỮ NGUYÊN dấu '#' trước dòng firebase-config.js (tức là CÓ đẩy firebase-config.js lên Git,
+#   và bảo vệ dữ liệu bằng Firebase Security Rules trong file database.rules.json).
+# - Nếu bạn KHÔNG muốn đẩy firebase-config.js lên repo Git công khai (chỉ nhập qua giao diện Admin Tổng):
+#   BỎ dấu '#' ở dòng dưới đây:
+# firebase-config.js
+
+.DS_Store
+Thumbs.db
+*.log
+*.bak
+node_modules/

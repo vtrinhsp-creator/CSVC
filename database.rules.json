@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "csvc_thpt_giavienb": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    }
+  }
+}

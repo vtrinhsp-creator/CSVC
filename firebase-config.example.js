@@ -1,6 +1,5 @@
 /**
- * FILE MẪU CẤU HÌNH FIREBASE TỔNG (AN TOÀN ĐỂ LƯU TRÊN GIT PUBLIC)
- * Sao chép file này thành `firebase-config.js` và điền thông số Firebase của bạn.
+ * FILE MẪU CẤU HÌNH 01 FIREBASE TỔNG (AN TOÀN LƯU TRÊN GIT)
  */
 window.MASTER_FIREBASE_CONFIG = {
     rootPath: "csvc_thpt_giavienb",

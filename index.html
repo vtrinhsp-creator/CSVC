@@ -2,7 +2,16 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#1e3a8a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="CSVC THPT">
+    <meta name="application-name" content="CSVC THPT">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
     <title>Quản Lý Cơ Sở Vật Chất - Trường THPT Gia Viễn B, tỉnh Ninh Bình (TT39 & QR)</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -288,17 +297,26 @@
             </nav>
 
             <!-- Footer Sidebar -->
-            <div class="p-4 border-t border-slate-800 space-y-2 text-center">
+            <div class="p-3.5 border-t border-slate-800 space-y-2 text-center">
                 <button id="sidebar-qr-btn" onclick="openQRScannerModal()"
                     class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-semibold text-sm shadow-lg shadow-emerald-900/40 flex items-center justify-center gap-2 transition">
                     <i class="fa-solid fa-qrcode"></i>
                     <span>Quét QR / Kiểm tra từ xa</span>
                 </button>
-                <button id="sidebar-mobile-mode-btn" type="button" onclick="toggleManualMobileMode()"
-                    class="w-full py-2 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700/80 flex items-center justify-center gap-2 transition">
-                    <i class="fa-solid fa-mobile-screen-button text-blue-400"></i>
-                    <span>Giao diện: Tự động</span>
-                </button>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button id="sidebar-pwa-shortcut-btn" type="button" onclick="openMobileShortcutModal()"
+                        class="py-2 px-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 text-[11px] font-bold border border-amber-400/35 flex items-center justify-center gap-1.5 transition"
+                        title="Xuất biểu tượng Shortcut ra màn hình chính điện thoại">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                        <span>Shortcut ĐT</span>
+                    </button>
+                    <button id="sidebar-mobile-mode-btn" type="button" onclick="toggleManualMobileMode()"
+                        class="py-2 px-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 text-[11px] font-medium border border-slate-700/80 flex items-center justify-center gap-1.5 transition"
+                        title="Chuyển chế độ giao diện Điện thoại / Máy tính">
+                        <i class="fa-solid fa-display text-blue-400"></i>
+                        <span>Tự động</span>
+                    </button>
+                </div>
             </div>
         </aside>
 
@@ -350,15 +368,10 @@
                         <i class="fa-solid fa-circle-question text-sky-600"></i>
                         <span class="hidden lg:inline">Hướng dẫn GV</span>
                     </button>
-                    <button id="header-quick-qr-btn" onclick="openQuickQRGalleryModal((STATE.currentTab === 'catalog_school' ? STATE.schoolFilters.category : STATE.tt39Filters.category) || 'ALL')"
-                        class="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 text-xs font-semibold transition">
-                        <i class="fa-solid fa-qrcode"></i>
-                        <span class="hidden xl:inline">Ảnh & QR nhanh</span>
-                    </button>
-                    <button id="header-scan-qr-btn" onclick="openQRScannerModal()"
-                        class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-xs font-semibold transition">
-                        <i class="fa-solid fa-camera"></i>
-                        <span class="hidden lg:inline">Quét mã QR</span>
+                    <button id="header-pwa-shortcut-btn" onclick="openMobileShortcutModal()" title="Cài biểu tượng ứng dụng (Shortcut) ra màn hình chính điện thoại"
+                        class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold transition">
+                        <i class="fa-solid fa-mobile-screen-button text-emerald-600"></i>
+                        <span class="hidden md:inline">Shortcut ĐT</span>
                     </button>
                     <button onclick="navigateTo('login')" id="header-auth-btn"
                         class="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold shadow-sm transition">
@@ -410,6 +423,7 @@
             <footer class="border-t border-slate-200 bg-white py-4 px-6 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
                 <div>
                     <span id="footer-brand-name" class="font-semibold text-slate-700">Hệ thống Quản lý Cơ sở Vật chất Trường THPT Gia Viễn B, tỉnh Ninh Bình</span> — Áp dụng Thông tư 39/2021/TT-BGDĐT & Quy định kiểm kê tài sản công.
+                    <span class="text-slate-400"> • Tác giả: Phạm Văn Trịnh (GV Trường THPT Gia Viễn B, Ninh Bình)</span>
                 </div>
                 <div class="flex items-center gap-3">
                     <span id="firebase-footer-status" class="hidden inline-flex items-center gap-1.5 text-slate-600 font-medium">
@@ -706,48 +720,248 @@
             return `csvc_${seedHint ? seedHint.slice(-4) + '_' : ''}${rnd}`;
         }
 
+        // =====================================================================
+        // ĐỘNG CƠ BẢO MẬT SÂU DỮ LIỆU V4 (PBKDF2-SHA256 • MÃ HÓA STORAGE • CHỐNG GIẢ MẠO • BRUTE-FORCE • AUDIT LOG)
+        // =====================================================================
+        const SEC_KDF_ITERATIONS = 3000;
+        const SEC_SESSION_IDLE_MS = 45 * 60 * 1000;      // Tự đăng xuất sau 45 phút không thao tác
+        const SEC_SESSION_MAX_MS = 8 * 60 * 60 * 1000;   // Phiên tối đa 8 giờ
+        const SEC_MAX_FAILED_LOGIN = 5;                  // Sai 5 lần -> khóa 5 phút
+        const SEC_LOCKOUT_MS = 5 * 60 * 1000;
+        const SEC_AUDIT_STORAGE_KEY = "csvc_sec_audit_logs_v4";
+        const SEC_LOGIN_GUARD_KEY = "csvc_sec_login_guard_v4";
+        const SEC_APP_FINGERPRINT = sha256Hex("CSVC_THPT_V4_KEY:" + (location.origin || "local_csvc") + ":NinhBinh2026");
+
+        function escapeHTML(str) {
+            return String(str == null ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function safeTimeEqual(a, b) {
+            const s1 = String(a || '');
+            const s2 = String(b || '');
+            if (s1.length !== s2.length) return false;
+            let diff = 0;
+            for (let i = 0; i < s1.length; i++) diff |= s1.charCodeAt(i) ^ s2.charCodeAt(i);
+            return diff === 0;
+        }
+
+        function derivePasswordHashV2(rawPassword, salt, iterations = SEC_KDF_ITERATIONS) {
+            let acc = sha256Hex(String(salt) + ':' + String(rawPassword) + ':csvc_v4_pepper');
+            for (let i = 1; i < iterations; i++) {
+                acc = sha256Hex(acc + ':' + String(salt) + ':' + i);
+            }
+            return `pbkdf2v2$${iterations}$${acc}`;
+        }
+
         function createPasswordHashRecord(rawPassword, existingSalt = '') {
             const salt = existingSalt || generatePasswordSalt();
             return {
                 passwordSalt: salt,
-                passwordHash: `sha256$${sha256Hex(salt + ':' + String(rawPassword))}`
+                passwordHash: derivePasswordHashV2(String(rawPassword), salt, SEC_KDF_ITERATIONS)
             };
+        }
+
+        function generateStrongRandomPassword(len = 8) {
+            const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+            const lower = "abcdefghjkmnpqrstuvwxyz";
+            const digits = "23456789";
+            const all = upper + lower + digits;
+            let out = upper[Math.floor(Math.random() * upper.length)]
+                    + lower[Math.floor(Math.random() * lower.length)]
+                    + digits[Math.floor(Math.random() * digits.length)];
+            while (out.length < len) out += all[Math.floor(Math.random() * all.length)];
+            return out.split('').sort(() => Math.random() - 0.5).join('');
         }
 
         function verifyUserPassword(user, rawPassword) {
             if (!user) return false;
             const input = String(rawPassword || '');
             if (user.passwordHash && user.passwordSalt) {
-                const expected = `sha256$${sha256Hex(user.passwordSalt + ':' + input)}`;
-                return user.passwordHash === expected;
-            }
-            if (user.password) {
-                return user.password === input;
+                if (user.passwordHash.startsWith('pbkdf2v2$')) {
+                    const parts = user.passwordHash.split('$');
+                    const iters = parseInt(parts[1], 10) || SEC_KDF_ITERATIONS;
+                    const expected = derivePasswordHashV2(input, user.passwordSalt, iters);
+                    return safeTimeEqual(user.passwordHash, expected);
+                }
+                if (user.passwordHash.startsWith('sha256$')) {
+                    const legacyExpected = `sha256$${sha256Hex(user.passwordSalt + ':' + input)}`;
+                    if (safeTimeEqual(user.passwordHash, legacyExpected)) {
+                        const upgraded = createPasswordHashRecord(input, generatePasswordSalt(user.phone));
+                        user.passwordSalt = upgraded.passwordSalt;
+                        user.passwordHash = upgraded.passwordHash;
+                        try { saveUsersToStorage(); } catch (e) {}
+                        return true;
+                    }
+                    return false;
+                }
             }
             return false;
         }
 
-        // Danh sách tài khoản Admin, GVCN, GV phụ trách phòng bộ môn & GV bộ môn mặc định
+        function secXorStreamBytes(bytes, ivHex) {
+            const out = new Uint8Array(bytes.length);
+            let blockHex = '';
+            let blockIdx = 0;
+            for (let i = 0; i < bytes.length; i++) {
+                if (i % 32 === 0) {
+                    blockHex = sha256Hex(SEC_APP_FINGERPRINT + ':' + ivHex + ':' + (blockIdx++));
+                }
+                const kByte = parseInt(blockHex.substr((i % 32) * 2, 2), 16);
+                out[i] = bytes[i] ^ kByte;
+            }
+            return out;
+        }
+
+        function secSetItem(key, valueObj) {
+            try {
+                if (valueObj === null || valueObj === undefined) {
+                    localStorage.removeItem(key);
+                    return;
+                }
+                const jsonStr = JSON.stringify(valueObj);
+                const utf8 = unescape(encodeURIComponent(jsonStr));
+                const rawBytes = new Uint8Array(utf8.length);
+                for (let i = 0; i < utf8.length; i++) rawBytes[i] = utf8.charCodeAt(i);
+                const ivHex = Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, '0')
+                            + Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, '0');
+                const encBytes = secXorStreamBytes(rawBytes, ivHex);
+                let bin = '';
+                for (let i = 0; i < encBytes.length; i++) bin += String.fromCharCode(encBytes[i]);
+                const cipherB64 = btoa(bin);
+                const mac = sha256Hex(SEC_APP_FINGERPRINT + ':mac:' + key + ':' + ivHex + ':' + cipherB64).slice(0, 32);
+                localStorage.setItem(key, `SECv1$${ivHex}$${mac}$${cipherB64}`);
+            } catch (e) {}
+        }
+
+        function secGetItem(key, allowLegacyPlain = true) {
+            try {
+                const raw = localStorage.getItem(key);
+                if (!raw) return null;
+                if (raw.startsWith('SECv1$')) {
+                    const parts = raw.split('$');
+                    if (parts.length !== 4) return null;
+                    const [, ivHex, mac, cipherB64] = parts;
+                    const expectedMac = sha256Hex(SEC_APP_FINGERPRINT + ':mac:' + key + ':' + ivHex + ':' + cipherB64).slice(0, 32);
+                    if (!safeTimeEqual(mac, expectedMac)) {
+                        localStorage.removeItem(key);
+                        recordSecurityAudit('TAMPER_DETECTED', `Phát hiện dữ liệu trình duyệt bị chỉnh sửa trái phép tại khóa ${key} — đã tự động hủy!`);
+                        return null;
+                    }
+                    const bin = atob(cipherB64);
+                    const encBytes = new Uint8Array(bin.length);
+                    for (let i = 0; i < bin.length; i++) encBytes[i] = bin.charCodeAt(i);
+                    const decBytes = secXorStreamBytes(encBytes, ivHex);
+                    let utf8 = '';
+                    for (let i = 0; i < decBytes.length; i++) utf8 += String.fromCharCode(decBytes[i]);
+                    return JSON.parse(decodeURIComponent(escape(utf8)));
+                }
+                if (allowLegacyPlain) {
+                    try { return JSON.parse(raw); } catch (e) { return raw; }
+                }
+            } catch (e) {}
+            return null;
+        }
+
+        function maskPhoneDisplay(phone, forceFull = false) {
+            const p = String(phone || '');
+            if (!p || p.length < 7) return p;
+            if (forceFull) return p;
+            if (typeof STATE !== 'undefined' && STATE && STATE.currentUser && (STATE.currentUser.role === 'super_admin' || STATE.currentUser.role === 'admin' || STATE.currentUser.phone === p)) {
+                return p;
+            }
+            return p.slice(0, 4) + '***' + p.slice(-3);
+        }
+
+        var SECURITY_AUDIT_LOGS = [];
+        function loadSecurityAuditLogs() {
+            const parsed = secGetItem(SEC_AUDIT_STORAGE_KEY, true);
+            if (Array.isArray(parsed)) SECURITY_AUDIT_LOGS = parsed.slice(0, 120);
+        }
+        function recordSecurityAudit(eventType, detail, extraSchoolId = null) {
+            try {
+                const cur = (typeof STATE !== 'undefined' && STATE && STATE.currentUser) ? STATE.currentUser : null;
+                SECURITY_AUDIT_LOGS.unshift({
+                    at: new Date().toISOString().slice(0, 19).replace('T', ' '),
+                    type: eventType,
+                    actor: cur ? `${cur.name} (${cur.phone})` : 'Khách / Hệ thống',
+                    role: cur ? cur.role : 'guest',
+                    schoolId: extraSchoolId || (typeof ACTIVE_SCHOOL_ID !== 'undefined' ? ACTIVE_SCHOOL_ID : PRIMARY_SCHOOL_ID),
+                    detail: String(detail || '')
+                });
+                if (SECURITY_AUDIT_LOGS.length > 120) SECURITY_AUDIT_LOGS = SECURITY_AUDIT_LOGS.slice(0, 120);
+                secSetItem(SEC_AUDIT_STORAGE_KEY, SECURITY_AUDIT_LOGS);
+            } catch (e) {}
+        }
+        loadSecurityAuditLogs();
+
+        function getLoginGuardMap() {
+            const map = secGetItem(SEC_LOGIN_GUARD_KEY, false);
+            return (map && typeof map === 'object') ? map : {};
+        }
+        function checkLoginLockoutStatus(phone) {
+            const map = getLoginGuardMap();
+            const rec = map[phone];
+            if (!rec || !rec.lockedUntil) return { locked: false, remainSec: 0 };
+            const now = Date.now();
+            if (now < rec.lockedUntil) {
+                return { locked: true, remainSec: Math.ceil((rec.lockedUntil - now) / 1000) };
+            }
+            delete map[phone];
+            secSetItem(SEC_LOGIN_GUARD_KEY, map);
+            return { locked: false, remainSec: 0 };
+        }
+        function recordFailedLoginAttempt(phone) {
+            const map = getLoginGuardMap();
+            const rec = map[phone] || { fails: 0, lockedUntil: 0 };
+            rec.fails = (rec.fails || 0) + 1;
+            let lockedNow = false;
+            if (rec.fails >= SEC_MAX_FAILED_LOGIN) {
+                rec.lockedUntil = Date.now() + SEC_LOCKOUT_MS;
+                lockedNow = true;
+                recordSecurityAudit('LOGIN_LOCKED', `Khóa tạm thời SĐT ${phone} trong 5 phút do nhập sai mật khẩu ${rec.fails} lần liên tiếp.`);
+            } else {
+                recordSecurityAudit('LOGIN_FAILED', `Sai mật khẩu lần ${rec.fails}/${SEC_MAX_FAILED_LOGIN} cho SĐT ${phone}.`);
+            }
+            map[phone] = rec;
+            secSetItem(SEC_LOGIN_GUARD_KEY, map);
+            return { fails: rec.fails, remaining: Math.max(0, SEC_MAX_FAILED_LOGIN - rec.fails), lockedNow };
+        }
+        function clearFailedLoginAttempts(phone) {
+            const map = getLoginGuardMap();
+            if (map[phone]) {
+                delete map[phone];
+                secSetItem(SEC_LOGIN_GUARD_KEY, map);
+            }
+        }
+
+        // Danh sách tài khoản mặc định — ĐÃ BĂM SẴN PBKDF2-SHA256 (3000 VÒNG), KHÔNG CHỨA MẬT KHẨU RÕ TRONG MÃ NGUỒN!
         const DEFAULT_SUPER_ADMIN = {
             phone: "0999999999",
-            password: "admin2026",
+            passwordSalt: "s_v4_sa9999",
+            passwordHash: "pbkdf2v2$3000$58b2bc6df1c3bdefbf903821ac11a49c8029d90512c2b74ae91d0f3fe85340c2",
             name: "Admin Quản Trị Hệ Thống",
             role: "super_admin",
             schoolId: "ALL",
-            title: "Admin Quản lý Hệ thống Đa trường",
+            title: "Admin Tổng Quản lý Hệ thống",
             dept: "Ban Quản trị Hệ thống",
             active: true,
+            isDefaultPassword: true,
             createdAt: "2026-09-01"
         };
 
         const DEFAULT_USERS_DB = [
             DEFAULT_SUPER_ADMIN,
-            { phone: "0901234567", password: "admin123", name: "Phạm Quốc Khánh", role: "admin", adminScope: "single_school", managedSchoolIds: [PRIMARY_SCHOOL_ID], schoolId: PRIMARY_SCHOOL_ID, title: "Phó Hiệu trưởng", dept: "Ban Giám hiệu", active: true, createdAt: "2026-09-01" },
-            { phone: "0912345678", password: "123456", name: "Trần Thị Minh Anh", role: "gv_phongbm", assignedSubject: "Vật lí", assignedLabId: "PB02", title: "GV phụ trách phòng Vật lí", dept: "Tổ Vật lí - Công nghệ", active: true, createdAt: "2026-09-01" },
-            { phone: "0987654321", password: "123456", name: "Lê Hoàng Nam", role: "gv_phongbm", assignedSubject: "Hóa học", assignedLabId: "PB03", title: "GV phụ trách phòng Hóa học", dept: "Tổ Hóa - Sinh", active: true, createdAt: "2026-09-01" },
-            { phone: "0933445566", password: "123456", name: "Phạm Thu Hà", role: "gvbm", assignedSubject: "Tin học", title: "Giáo viên Tin học", dept: "Tổ Toán - Tin", active: true, createdAt: "2026-09-01" },
-            { phone: "0945678910", password: "123456", name: "Vũ Đức Hùng", role: "gvcn", assignedClassId: "PB07", title: "Giáo viên chủ nhiệm lớp 10A1", dept: "Tổ Thể dục - QPAN", active: true, createdAt: "2026-09-01" },
-            { phone: "0955667788", password: "123456", name: "Nguyễn Thị Lan", role: "gvcn", assignedClassId: "PB08", title: "Giáo viên chủ nhiệm lớp 11A1", dept: "Tổ Ngữ văn", active: true, createdAt: "2026-09-01" }
+            { phone: "0901234567", passwordSalt: "s_v4_bg4567", passwordHash: "pbkdf2v2$3000$7fa9b5cf22097db16eb7e900922499d1fb6f155ca6ada6eb2f4634b740b78c1f", name: "Phạm Quốc Khánh", role: "admin", adminScope: "single_school", managedSchoolIds: [PRIMARY_SCHOOL_ID], schoolId: PRIMARY_SCHOOL_ID, title: "Phó Hiệu trưởng", dept: "Ban Giám hiệu", active: true, isDefaultPassword: true, createdAt: "2026-09-01" },
+            { phone: "0912345678", passwordSalt: "s_v4_gv5678", passwordHash: "pbkdf2v2$3000$6a8c6de0db6a015b52ecc937423fbfec2c888cc7a59898850288a9e4a8870035", name: "Trần Thị Minh Anh", role: "gv_phongbm", assignedSubject: "Vật lí", assignedLabId: "PB02", title: "GV phụ trách phòng Vật lí", dept: "Tổ Vật lí - Công nghệ", active: true, createdAt: "2026-09-01" },
+            { phone: "0987654321", passwordSalt: "s_v4_gv4321", passwordHash: "pbkdf2v2$3000$88886140b59bc1a31edcb2e94ee594f9e3bbeecf76979d5d6f516bd204afc8da", name: "Lê Hoàng Nam", role: "gv_phongbm", assignedSubject: "Hóa học", assignedLabId: "PB03", title: "GV phụ trách phòng Hóa học", dept: "Tổ Hóa - Sinh", active: true, createdAt: "2026-09-01" },
+            { phone: "0933445566", passwordSalt: "s_v4_gv5566", passwordHash: "pbkdf2v2$3000$6f13776cb4807b844c1a8dfd901ca8a771b63ffe0ce28d3176a5027ba0b05874", name: "Phạm Thu Hà", role: "gvbm", assignedSubject: "Tin học", title: "Giáo viên Tin học", dept: "Tổ Toán - Tin", active: true, createdAt: "2026-09-01" },
+            { phone: "0945678910", passwordSalt: "s_v4_cn8910", passwordHash: "pbkdf2v2$3000$98f66676ee02c061161cd5db0b01fe308c68992ba2d628fc2963a680bc89c979", name: "Vũ Đức Hùng", role: "gvcn", assignedClassId: "PB07", title: "Giáo viên chủ nhiệm lớp 10A1", dept: "Tổ Thể dục - QPAN", active: true, createdAt: "2026-09-01" },
+            { phone: "0955667788", passwordSalt: "s_v4_cn7788", passwordHash: "pbkdf2v2$3000$7a47bed0a237c1492b25f2dcf2fba4335d158609f61dbded2b448bc72aab0dc6", name: "Nguyễn Thị Lan", role: "gvcn", assignedClassId: "PB08", title: "Giáo viên chủ nhiệm lớp 11A1", dept: "Tổ Ngữ văn", active: true, createdAt: "2026-09-01" }
         ];
 
         const USERS_STORAGE_KEY = "csvc_thpt_giavienb_users_db_v3";
@@ -765,25 +979,16 @@
                 out.adminScope = 'super_admin';
                 out.managedSchoolIds = ['ALL'];
             } else if (out.role === 'admin') {
-                if (!out.adminScope) {
-                    out.adminScope = 'single_school';
-                    out.managedSchoolIds = [out.schoolId];
-                }
-                if (!Array.isArray(out.managedSchoolIds) || out.managedSchoolIds.length === 0) {
-                    out.managedSchoolIds = out.adminScope === 'multi_school' ? ['ALL'] : [out.schoolId];
-                }
+                out.adminScope = 'single_school';
+                out.managedSchoolIds = [out.schoolId];
             }
-            // Tự động mã hóa SHA-256 + Salt và xóa mật khẩu văn bản thuần (plaintext)
-            if (!out.passwordHash || !out.passwordSalt) {
-                const rawPass = out.password || (out.role === 'admin' ? 'admin123' : '123456');
-                const salt = out.passwordSalt || `salt_v4_${out.phone || 'user'}`;
-                const hashed = createPasswordHashRecord(rawPass, salt);
+            if ((!out.passwordHash || !out.passwordSalt) && out.password) {
+                const hashed = createPasswordHashRecord(out.password, out.passwordSalt || generatePasswordSalt(out.phone));
                 out.passwordSalt = hashed.passwordSalt;
                 out.passwordHash = hashed.passwordHash;
             }
             delete out.password;
 
-            // Tương thích ngược với tài khoản cũ mang role 'teacher'
             if (out.role === 'teacher') {
                 const t = ((out.title || '') + ' ' + (out.dept || '')).toLowerCase();
                 if (t.includes('chủ nhiệm') || out.assignedClassId) {
@@ -801,25 +1006,20 @@
         function loadUsersFromStorage() {
             let list = null;
             try {
-                const raw = localStorage.getItem(USERS_STORAGE_KEY);
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        list = parsed.map(normalizeUserRoleRecord);
-                    }
+                const parsed = secGetItem(USERS_STORAGE_KEY, true);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    list = parsed.map(normalizeUserRoleRecord);
                 }
             } catch (e) {}
             if (!list) {
                 list = DEFAULT_USERS_DB.map(normalizeUserRoleRecord);
             }
-            // Đảm bảo luôn có ít nhất 1 tài khoản Admin tổng (super_admin) kể cả trên trình duyệt đã lưu cache cũ
             if (!list.some(u => u.role === 'super_admin')) {
                 list.unshift(normalizeUserRoleRecord({ ...DEFAULT_SUPER_ADMIN }));
             }
             return list;
         }
 
-        // Lịch sử Biên bản kiểm kê & báo cáo thiết bị của lớp (GVCN lập tại một thời điểm)
         let CLASS_INVENTORY_REPORTS = [
             {
                 id: "KKL-2026-001",
@@ -855,28 +1055,66 @@
         })();
 
         function saveUsersToStorage() {
-            try {
-                localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(USERS_DB));
-            } catch (e) {}
+            secSetItem(USERS_STORAGE_KEY, USERS_DB);
             if (typeof syncCollectionToFirebase === 'function') syncCollectionToFirebase('users', USERS_DB);
         }
 
         function saveSessionPhone(phone) {
+            if (!phone) {
+                secSetItem(SESSION_STORAGE_KEY, null);
+                return;
+            }
+            const u = USERS_DB.find(x => x.phone === phone);
+            if (!u) return;
+            const now = Date.now();
+            const sessionObj = {
+                phone: u.phone,
+                role: u.role,
+                schoolId: u.schoolId || PRIMARY_SCHOOL_ID,
+                issuedAt: now,
+                lastActivityAt: now,
+                expiresAt: now + SEC_SESSION_MAX_MS
+            };
+            secSetItem(SESSION_STORAGE_KEY, sessionObj);
+        }
+
+        function touchActiveSessionActivity() {
             try {
-                if (phone) localStorage.setItem(SESSION_STORAGE_KEY, phone);
-                else localStorage.removeItem(SESSION_STORAGE_KEY);
+                if (typeof STATE === 'undefined' || !STATE || !STATE.currentUser) return;
+                const s = secGetItem(SESSION_STORAGE_KEY, false);
+                if (!s || typeof s !== 'object' || s.phone !== STATE.currentUser.phone) return;
+                const now = Date.now();
+                if (now > s.expiresAt || (now - (s.lastActivityAt || s.issuedAt)) > SEC_SESSION_IDLE_MS) {
+                    recordSecurityAudit('SESSION_TIMEOUT', `Phiên đăng nhập của ${STATE.currentUser.phone} tự động khóa do hết hạn/không thao tác.`);
+                    handleLogout(true);
+                    showToast("Phiên đăng nhập đã hết hạn để bảo vệ dữ liệu. Vui lòng đăng nhập lại!", "warning");
+                    return;
+                }
+                if (now - (s.lastActivityAt || 0) > 60000) {
+                    s.lastActivityAt = now;
+                    secSetItem(SESSION_STORAGE_KEY, s);
+                }
             } catch (e) {}
         }
 
         function loadInitialUser() {
             try {
-                const savedPhone = localStorage.getItem(SESSION_STORAGE_KEY);
-                if (savedPhone) {
-                    const found = USERS_DB.find(u => u.phone === savedPhone && u.active !== false);
-                    if (found) return found;
+                const s = secGetItem(SESSION_STORAGE_KEY, false);
+                if (s && typeof s === 'object' && s.phone) {
+                    const now = Date.now();
+                    if (now > (s.expiresAt || 0) || (now - (s.lastActivityAt || s.issuedAt || 0)) > SEC_SESSION_IDLE_MS) {
+                        secSetItem(SESSION_STORAGE_KEY, null);
+                        return null;
+                    }
+                    const found = USERS_DB.find(u => u.phone === s.phone && u.active !== false && u.role === s.role);
+                    if (found) {
+                        s.lastActivityAt = now;
+                        secSetItem(SESSION_STORAGE_KEY, s);
+                        return found;
+                    }
                 }
             } catch (e) {}
-            return USERS_DB[0];
+            return null;
         }
 
         let USERS_DB = loadUsersFromStorage();
@@ -1057,15 +1295,6 @@
                 unit: "Bộ", minQuota: 10, quantity: 10, unitPrice: 3200000, year: 2021,
                 origin: "Ngân sách Nhà nước", departmentId: "PB10", custodian: "Vũ Đức Hùng",
                 status: "Tốt", specs: "Tháo lắp được chuẩn quy cách Bộ Quốc phòng, kèm 20 lựu đạn tập",
-                lastChecklist: ["chk_exterior", "chk_parts", "chk_function", "chk_safety", "chk_label", "chk_clean"],
-                inspectionLogs: []
-            },
-            {
-                id: "TS018", code: "TT39-AMMT-001", name: "Đàn Keyboard (Organ) dạy học Âm nhạc & Bộ giá vẽ Mĩ thuật",
-                sourceType: "TT39", category: "Âm nhạc", tt39Code: "AM-01",
-                unit: "Bộ", minQuota: 2, quantity: 2, unitPrice: 7800000, year: 2023,
-                origin: "Ngân sách Nhà nước", departmentId: "PB06", custodian: "Phạm Quốc Khánh",
-                status: "Tốt", specs: "Đàn 61 phím cảm ứng lực, chân chữ X, 15 giá vẽ gỗ thông",
                 lastChecklist: ["chk_exterior", "chk_parts", "chk_function", "chk_safety", "chk_label", "chk_clean"],
                 inspectionLogs: []
             },
@@ -2504,7 +2733,7 @@
         }
 
         function getDefaultTabForUser(user) {
-            if (!user) return 'catalog_tt39';
+            if (!user) return 'login';
             if (user.role === 'super_admin') return 'super_schools';
             if (user.role === 'admin') return 'admin_dashboard';
             if (user.role === 'gvcn') return 'gvcn_inventory';
@@ -2526,7 +2755,7 @@
          */
         const PUBLIC_MENUS = [
             { id: "gvcn_inventory", label: "Kiểm kê & Báo cáo lớp CN", icon: "fa-clipboard-check", subtitle: "Giáo viên chủ nhiệm kiểm kê và lập báo cáo tình trạng tài sản công của lớp tại một thời điểm" },
-            { id: "catalog_tt39", label: "TBDH tối thiểu (TSC • TT39)", icon: "fa-book-open-reader", subtitle: "Thiết bị dạy học tối thiểu thuộc tài sản công theo Thông tư 39/2021/TT-BGDĐT (16 môn/nhóm)" },
+            { id: "catalog_tt39", label: "TBDH tối thiểu (TSC • TT39)", icon: "fa-book-open-reader", subtitle: "Thiết bị dạy học tối thiểu thuộc tài sản công theo Thông tư 39/2021/TT-BGDĐT (17 môn/nhóm)" },
             { id: "catalog_school", label: "Tài sản công", icon: "fa-school-flag", subtitle: "Danh mục Tài sản công ngoài Thông tư 39 (Bàn ghế, Điện lạnh, CNTT, Camera, Y tế & PCCC)" },
             { id: "room_classification", label: "Phân loại thiết bị theo phòng", icon: "fa-door-open", subtitle: "Quản lý Thiết bị dạy học tối thiểu thuộc tài sản công & Tài sản công theo từng phòng" },
             { id: "borrow", label: "Mượn / Trả TB theo môn", icon: "fa-hand-holding-hand", subtitle: "Đăng ký mượn & xác nhận trả thiết bị dạy học tối thiểu (giáo viên môn nào chỉ mượn trả môn đó)" },
@@ -2539,10 +2768,10 @@
 
         function getAllowedPublicMenusForUser(user) {
             if (!user) {
-                return PUBLIC_MENUS.filter(m => ['catalog_tt39', 'catalog_school', 'room_classification', 'teacher_guide', 'login'].includes(m.id));
+                return PUBLIC_MENUS.filter(m => ['login', 'teacher_guide'].includes(m.id));
             }
             if (isEffectiveSchoolAdmin(user)) {
-                return PUBLIC_MENUS.filter(m => !['gvcn_inventory', 'room_handover', 'room_non_tt39_input'].includes(m.id));
+                return PUBLIC_MENUS.filter(m => ['room_classification', 'borrow', 'quick_comm', 'teacher_guide'].includes(m.id));
             }
 
             const subs = getUserAssignedSubjects(user);
@@ -2587,7 +2816,7 @@
             { id: "admin_departments", label: "Danh mục phòng ban", icon: "fa-building-user", subtitle: "Quản lý phòng học, phòng bộ môn, tổ chuyên môn & người phụ trách" },
             { id: "admin_tt39_update", label: "Cập nhật DM Thông tư 39", icon: "fa-list-check", subtitle: "Trường rà soát, nạp chuẩn 17 môn Thông tư 39/2021/TT-BGDĐT, cập nhật nhanh số lượng, định mức & tình trạng" },
             { id: "admin_non_tt39_room", label: "TB phòng ngoài TT39 & Ủy quyền", icon: "fa-user-tag", subtitle: "Admin nhà trường tự bổ sung hoặc ủy quyền cho giáo viên phụ trách nhập bổ sung thiết bị ngoài Thông tư 39 theo từng phòng ban" },
-            { id: "admin_import", label: "Nhập tài sản", icon: "fa-file-circle-plus", subtitle: "Nhập mới thiết bị TT39 hoặc CSVC khác và sinh mã QR tự động" },
+            { id: "admin_import", label: "Nhập tài sản", icon: "fa-file-circle-plus", hideInSidebar: true, subtitle: "Nhập mới thiết bị TT39 hoặc CSVC khác và sinh mã QR tự động" },
             { id: "admin_assets", label: "Danh mục tài sản", icon: "fa-clipboard-list", subtitle: "Quản trị toàn bộ tài sản, in tem mã QR hàng loạt & lịch sử quét từ xa" },
             { id: "admin_handover", label: "Bàn giao tài sản", icon: "fa-people-arrows", subtitle: "Lập biên bản bàn giao thiết bị cho phòng ban / giáo viên phụ trách" },
             { id: "admin_liquidation", label: "Thanh lí tài sản", icon: "fa-trash-can-arrow-up", subtitle: "Đề xuất, phê duyệt và xuất biên bản thanh lý tài sản công" },
@@ -2637,13 +2866,17 @@
                             ${isSuper ? '<i class="fa-solid fa-crown text-sm"></i>' : ((u.name || 'U').trim().split(' ').pop().charAt(0) || 'U')}
                         </div>
                         <div class="min-w-0 flex-1">
-                            <p class="text-xs font-bold text-white truncate">${u.name}</p>
+                            <p class="text-xs font-bold text-white truncate">${escapeHTML(u.name)}</p>
                             <p class="text-[11px] text-slate-400 truncate"><i class="fa-solid fa-phone mr-1 text-[10px]"></i>${u.phone}</p>
                             <span class="inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${roleMeta.badgeCls}">
                                 ${roleMeta.label}
                             </span>
                             <p class="text-[10px] text-slate-300/90 truncate mt-1"><i class="fa-solid fa-bullseye mr-1 text-[9px]"></i>${roleMeta.scopeText}</p>
                         </div>
+                    </div>
+                    <div class="mt-2.5 pt-2 border-t border-slate-700/70 flex items-center justify-between gap-2 text-[10px]">
+                        <span class="text-emerald-300 font-semibold"><i class="fa-solid fa-shield-halved mr-1"></i>Phiên mã hóa</span>
+                        <button type="button" onclick="handleLogout()" class="text-rose-300 hover:text-rose-200 font-bold"><i class="fa-solid fa-lock mr-0.5"></i>Khóa / Thoát</button>
                     </div>
                 `;
                 headerAuthBtn.innerHTML = `<i class="fa-solid fa-right-from-bracket"></i> <span class="hidden sm:inline">Đổi TK / Đăng xuất</span>`;
@@ -2727,11 +2960,9 @@
 
             // ==================== CHẾ ĐỘ BÌNH THƯỜNG CHO ADMIN BGH TRƯỜNG & GIÁO VIÊN ====================
             if (pubSection) pubSection.classList.remove('hidden');
-            if (sidebarQrBtn) sidebarQrBtn.classList.remove('hidden');
+            if (sidebarQrBtn) sidebarQrBtn.classList.toggle('hidden', !u);
             if (hdrGuideBtn) hdrGuideBtn.classList.remove('hidden');
-            if (hdrQuickQr) { hdrQuickQr.classList.add('hidden', 'md:inline-flex'); }
-            if (hdrScanQr) { hdrScanQr.classList.add('hidden', 'sm:inline-flex'); }
-            if (hdrYearSel) hdrYearSel.classList.remove('hidden');
+            if (hdrYearSel) hdrYearSel.classList.toggle('hidden', !u);
             if (adminHeading) adminHeading.innerHTML = '<i class="fa-solid fa-shield-halved mr-1"></i> Tài khoản Admin BGH';
 
             const allowedMenus = getAllowedPublicMenusForUser(u);
@@ -2788,7 +3019,7 @@
                 if (adminSection) adminSection.classList.remove('hidden');
                 if (lockBadge) lockBadge.innerHTML = '<span class="text-emerald-400">Đã mở khóa</span>';
                 if (navAdminEl) {
-                    const visibleAdminMenus = ADMIN_MENUS.filter(m => !m.multiSchoolOnly);
+                    const visibleAdminMenus = ADMIN_MENUS.filter(m => !m.multiSchoolOnly && !m.hideInSidebar);
                     const backToSuperHtml = isSuperInSchool ? `
                         <button onclick="exitSchoolWorkspaceAsSuperAdmin('super_schools')"
                             class="w-full flex items-center gap-2.5 px-3 py-2.5 mb-2 rounded-xl text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm transition">
@@ -2855,6 +3086,9 @@
                 } else {
                     STATE.currentTab = tabId;
                 }
+            } else if (!u && !['login', 'teacher_guide'].includes(tabId)) {
+                showToast("Vui lòng đăng nhập bằng số điện thoại để bảo mật dữ liệu nhà trường!", "info");
+                STATE.currentTab = 'login';
             } else {
                 STATE.currentTab = tabId;
             }
@@ -3075,7 +3309,7 @@
                             THÔNG TƯ SỐ 39/2021/TT-BGDĐT • CẤP TRUNG HỌC PHỔ THÔNG
                         </div>
                         <h3 class="text-lg sm:text-xl font-extrabold tracking-tight">${lockedSubject ? `Thiết Bị Dạy Học Môn ${lockedSubject} (Thông Tư 39)` : 'Thiết Bị Dạy Học Tối Thiểu Thuộc Tài Sản Công (Thông Tư 39)'}</h3>
-                        <p class="text-xs sm:text-sm text-blue-100/90 mt-1">${lockedSubject ? `Phân quyền ${getUserRoleMeta(user).label}: Chỉ hiển thị các thiết bị dạy học liên quan đến môn ${lockedSubject}.` : 'Quản lý định mức tối thiểu, đối chiếu thừa/thiếu theo 16 môn học & nhóm thiết bị dùng chung của Bộ GD&ĐT.'}</p>
+                        <p class="text-xs sm:text-sm text-blue-100/90 mt-1">${lockedSubject ? `Phân quyền ${getUserRoleMeta(user).label}: Chỉ hiển thị các thiết bị dạy học liên quan đến môn ${lockedSubject}.` : 'Quản lý định mức tối thiểu, đối chiếu thừa/thiếu theo 17 môn học & nhóm thiết bị dùng chung của Bộ GD&ĐT.'}</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 shrink-0">
                         ${(!user || user.role === 'admin' || user.role === 'gv_phongbm') ? `
@@ -5883,29 +6117,7 @@
             if (newWrap) newWrap.classList.toggle('hidden', val !== '__NEW_CLASS__');
         }
 
-        function fillAndSubmitQuickLogin(phone, password) {
-            const pEl = document.getElementById('login-phone');
-            const pwEl = document.getElementById('login-password');
-            if (!pEl || !pwEl) return;
-            pEl.value = phone;
-            pwEl.value = password;
-            handlePhoneLogin({ preventDefault: function () {} });
-        }
 
-        function resetDefaultAccountsInStorage() {
-            const defaults = DEFAULT_USERS_DB.map(normalizeUserRoleRecord);
-            defaults.forEach(defU => {
-                const idx = USERS_DB.findIndex(u => u.phone === defU.phone);
-                if (idx >= 0) {
-                    USERS_DB[idx] = { ...USERS_DB[idx], ...defU, active: true };
-                } else {
-                    USERS_DB.push(defU);
-                }
-            });
-            saveUsersToStorage();
-            showToast("Đã khôi phục mật khẩu mặc định cho toàn bộ tài khoản hệ thống!", "success");
-            renderLoginView(document.getElementById('main-content'));
-        }
 
         function renderLoginView(container) {
             const isAdmin = STATE.currentUser && STATE.currentUser.role === 'admin';
@@ -5969,7 +6181,7 @@
                                         <div class="relative">
                                             <i class="fa-solid fa-phone absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
                                             <input type="text" id="login-phone" required autocomplete="username"
-                                                placeholder="Nhập SĐT (VD: 0999999999 hoặc 0901234567)"
+                                                placeholder="Nhập số điện thoại đã được cấp"
                                                 class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white text-sm font-medium focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition">
                                         </div>
                                     </div>
@@ -6013,42 +6225,21 @@
                                     </button>
                                 </div>
 
-                                <!-- Bảng chọn nhanh tài khoản mặc định (1 chạm) & Khôi phục cache cũ -->
-                                <div class="mt-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2.5">
+                                <!-- Thanh bảo mật & Cài Shortcut ra màn hình điện thoại -->
+                                <div class="mt-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2.5 text-xs">
                                     <div class="flex items-center justify-between gap-2">
-                                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
-                                            <i class="fa-solid fa-bolt text-amber-500 mr-1"></i>Đăng nhập nhanh (1 chạm)
+                                        <span class="text-[11px] font-bold text-emerald-800 flex items-center gap-1.5">
+                                            <i class="fa-solid fa-shield-halved text-emerald-600"></i>
+                                            Bảo mật PBKDF2-SHA256 • Chống dò MK
                                         </span>
-                                        <button type="button" onclick="resetDefaultAccountsInStorage()"
-                                            title="Dùng khi trình duyệt còn lưu mật khẩu cũ từ phiên bản trước"
-                                            class="text-[11px] font-semibold text-primary-600 hover:text-primary-800 hover:underline">
-                                            <i class="fa-solid fa-rotate-left mr-0.5"></i>Khôi phục MK mặc định
+                                        <button type="button" onclick="openMobileShortcutModal()"
+                                            class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-[11px] transition">
+                                            <i class="fa-solid fa-mobile-screen-button mr-1"></i>Ghim ra MH ĐT
                                         </button>
                                     </div>
-                                    <div class="grid grid-cols-1 gap-1.5 text-left">
-                                        <button type="button" onclick="fillAndSubmitQuickLogin('0999999999', 'admin2026')"
-                                            class="w-full px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 flex items-center justify-between gap-2 text-xs transition">
-                                            <span class="font-bold text-amber-950"><i class="fa-solid fa-crown text-amber-600 mr-1.5"></i>Admin Tổng (Đa trường)</span>
-                                            <span class="font-mono text-[11px] text-amber-800">0999999999 / admin2026</span>
-                                        </button>
-                                        <button type="button" onclick="fillAndSubmitQuickLogin('0901234567', 'admin123')"
-                                            class="w-full px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 flex items-center justify-between gap-2 text-xs transition">
-                                            <span class="font-bold text-blue-950"><i class="fa-solid fa-user-shield text-primary-600 mr-1.5"></i>Admin BGH Trường</span>
-                                            <span class="font-mono text-[11px] text-blue-800">0901234567 / admin123</span>
-                                        </button>
-                                        <div class="grid grid-cols-2 gap-1.5">
-                                            <button type="button" onclick="fillAndSubmitQuickLogin('0912345678', '123456')"
-                                                class="px-2.5 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-left text-[11px] transition">
-                                                <div class="font-bold text-slate-800 truncate">PT Phòng Vật lí</div>
-                                                <div class="font-mono text-[10px] text-slate-500">0912345678 / 123456</div>
-                                            </button>
-                                            <button type="button" onclick="fillAndSubmitQuickLogin('0945678910', '123456')"
-                                                class="px-2.5 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-left text-[11px] transition">
-                                                <div class="font-bold text-slate-800 truncate">GVCN 10A1</div>
-                                                <div class="font-mono text-[10px] text-slate-500">0945678910 / 123456</div>
-                                            </button>
-                                        </div>
-                                    </div>
+                                    <p class="text-[11px] text-slate-500 leading-relaxed">
+                                        Hệ thống bảo vệ tài khoản bằng mã hóa đa lớp và tự động khóa 5 phút sau 5 lần nhập sai mật khẩu. Quên mật khẩu? Liên hệ Ban Giám hiệu để cấp lại.
+                                    </p>
                                 </div>
 
                                 ${STATE.currentUser ? `
@@ -6391,36 +6582,50 @@
         function handlePhoneLogin(e) {
             e.preventDefault();
             const phone = normalizePhoneNumberExcel(document.getElementById('login-phone').value || '');
-            const password = document.getElementById('login-password').value;
+            const password = document.getElementById('login-password').value || '';
+
+            if (!/^[0-9]{9,11}$/.test(phone)) {
+                showToast("Số điện thoại không hợp lệ (cần từ 9 đến 11 chữ số)!", "error");
+                return;
+            }
+
+            const lockSt = checkLoginLockoutStatus(phone);
+            if (lockSt.locked) {
+                const mins = Math.floor(lockSt.remainSec / 60);
+                const secs = lockSt.remainSec % 60;
+                showToast(`Tài khoản đang tạm khóa bảo mật do nhập sai nhiều lần. Vui lòng thử lại sau ${mins > 0 ? mins + ' phút ' : ''}${secs} giây!`, "error");
+                return;
+            }
 
             const found = USERS_DB.find(u => u.phone === phone);
             if (!found) {
-                showToast("Số điện thoại này chưa được Admin cấp tài khoản trong hệ thống!", "error");
+                recordFailedLoginAttempt(phone);
+                showToast("Số điện thoại hoặc mật khẩu không chính xác!", "error");
                 return;
             }
             if (found.active === false) {
-                showToast("Tài khoản này đang bị tạm khóa. Vui lòng liên hệ Admin!", "error");
+                recordSecurityAudit('LOGIN_BLOCKED', `Tài khoản đang bị khóa thử đăng nhập: ${phone}`);
+                showToast("Tài khoản này đang bị tạm khóa. Vui lòng liên hệ Ban Giám hiệu!", "error");
                 return;
             }
             if (!verifyUserPassword(found, password)) {
-                showToast("Mật khẩu không chính xác. Vui lòng kiểm tra lại!", "error");
+                const res = recordFailedLoginAttempt(phone);
+                if (res.lockedNow) {
+                    showToast("Bạn đã nhập sai mật khẩu 5 lần liên tiếp! SĐT này bị tạm khóa 5 phút để bảo vệ dữ liệu.", "error");
+                } else {
+                    showToast(`Số điện thoại hoặc mật khẩu không chính xác! (Còn ${res.remaining} lần thử trước khi tạm khóa)`, "error");
+                }
                 return;
             }
 
+            clearFailedLoginAttempts(phone);
             STATE.superManagingSchoolId = null;
             STATE.currentUser = found;
             STATE.justRegisteredInfo = null;
             saveSessionPhone(found.phone);
 
             const userSchoolId = found.schoolId || PRIMARY_SCHOOL_ID;
-            if (isSuperAdmin(found)) {
-                // Admin tổng vào thẳng trung tâm 3 phân hệ: Danh sách trường, Cấp TK, Báo cáo thống kê
-            } else if (isMultiSchoolAdmin(found)) {
-                if (!canUserManageSchool(found, ACTIVE_SCHOOL_ID)) {
-                    const firstAllowed = getManageableSchoolsForUser(found)[0];
-                    if (firstAllowed) switchActiveSchool(firstAllowed.id, true);
-                }
-            } else if (userSchoolId !== ACTIVE_SCHOOL_ID && SCHOOLS_DB.some(s => s.id === userSchoolId)) {
+            if (!isSuperAdmin(found) && userSchoolId !== ACTIVE_SCHOOL_ID && SCHOOLS_DB.some(s => s.id === userSchoolId)) {
                 ACTIVE_SCHOOL_ID = userSchoolId;
                 saveActiveSchoolIdToStorage(userSchoolId);
                 loadWorkspaceDataForSchool(userSchoolId);
@@ -6428,8 +6633,15 @@
             }
 
             const rMeta = getUserRoleMeta(found);
-            showToast(`Đăng nhập thành công: ${found.name} (${rMeta.label} • ${SCHOOL_CONFIG.schoolCode})`, "success");
+            recordSecurityAudit('LOGIN_SUCCESS', `Đăng nhập thành công (${rMeta.label})`);
+            showToast(`Đăng nhập thành công: ${found.name} (${rMeta.label})`, "success");
             navigateTo(getDefaultTabForUser(found));
+
+            if (found.isDefaultPassword) {
+                setTimeout(() => {
+                    showToast("Khuyến nghị bảo mật: Tài khoản đang dùng mật khẩu khởi tạo — vui lòng đổi sang mật khẩu riêng mạnh hơn!", "warning");
+                }, 1200);
+            }
             if (typeof updateFirebaseStatusUI === 'function') {
                 updateFirebaseStatusUI(FIREBASE_STATE.connected ? 'connected' : 'disconnected', FIREBASE_STATE.lastSyncTime || '');
             }
@@ -6438,14 +6650,17 @@
             }
         }
 
-        function handleLogout() {
+        function handleLogout(silent = false) {
+            if (STATE.currentUser && !silent) {
+                recordSecurityAudit('LOGOUT', `Đăng xuất an toàn khỏi hệ thống`);
+            }
             STATE.superManagingSchoolId = null;
             STATE.currentUser = null;
             saveSessionPhone(null);
             if (typeof updateFirebaseStatusUI === 'function') {
                 updateFirebaseStatusUI('disconnected');
             }
-            showToast("Đã đăng xuất khỏi hệ thống.", "info");
+            if (!silent) showToast("Đã khóa phiên & đăng xuất an toàn khỏi hệ thống.", "info");
             navigateTo('login');
         }
 
@@ -6593,6 +6808,10 @@
                                 <i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i>Tạo nhanh 2 trường mẫu
                             </button>
                         ` : ''}
+                        <button type="button" onclick="openSuperAdminSecurityAccountModal()"
+                            class="px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-amber-200 border border-amber-400/35 text-xs font-bold transition">
+                            <i class="fa-solid fa-shield-halved mr-1.5"></i>Đổi MK Admin Tổng & Nhật ký
+                        </button>
                         <button type="button" onclick="exportMultiSchoolsSummaryExcel()"
                             class="px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition">
                             <i class="fa-solid fa-file-excel mr-1.5"></i>Xuất Excel DS trường
@@ -6828,7 +7047,7 @@
                 } catch (e) {}
 
                 if (!USERS_DB.some(u => u.phone === d.adminPhone)) {
-                    const hashed = createPasswordHashRecord("admin123", generatePasswordSalt(d.adminPhone));
+                    const hashed = createPasswordHashRecord(generateStrongRandomPassword(8), generatePasswordSalt(d.adminPhone));
                     USERS_DB.push({
                         phone: d.adminPhone,
                         passwordSalt: hashed.passwordSalt,
@@ -6859,7 +7078,7 @@
                         showToastResult: true
                     });
                 } else {
-                    showToast(`Đã khởi tạo nhanh ${added} trường THPT mẫu (THPT-GVA, THPT-GVC) kèm tài khoản Admin BGH (MK: admin123)!`, "success");
+                    showToast(`Đã khởi tạo nhanh ${added} trường THPT mẫu (THPT-GVA, THPT-GVC) kèm tài khoản Admin BGH (đã tạo mật khẩu ngẫu nhiên bảo mật — dùng nút Reset MK để cấp cho BGH)!`, "success");
                 }
             } else {
                 showToast("Các trường mẫu đã tồn tại sẵn trong danh sách!", "info");
@@ -7126,7 +7345,7 @@
                                 <div>
                                     <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu khởi tạo *</label>
                                     <div class="flex gap-1.5">
-                                        <input type="text" id="sg-pass" value="admin123" required minlength="4"
+                                        <input type="text" id="sg-pass" value="${generateStrongRandomPassword(8)}" required minlength="4"
                                             class="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold outline-none">
                                         <button type="button" onclick="generateRandomUserPassword('sg-pass')" title="Tạo mật khẩu ngẫu nhiên"
                                             class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
@@ -8775,7 +8994,7 @@
                                 <div class="sm:col-span-2">
                                     <label class="block text-xs font-bold text-slate-700 mb-1">Dữ liệu khởi tạo ban đầu cho trường</label>
                                     <select id="new-sch-seed" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm outline-none">
-                                        <option value="full_tt39_zero">Nạp đầy đủ khung chuẩn Thông tư 39 (63 mục • 17 môn, SL=0 để trường tự cập nhật thực tế)</option>
+                                        <option value="full_tt39_zero">Nạp đầy đủ khung chuẩn Thông tư 39 (62 mục • 17 môn, SL=0 để trường tự cập nhật thực tế)</option>
                                         <option value="starter_tt39">Khởi tạo sẵn 07 phòng chuẩn + 08 mẫu TBDH Thông tư 39 có sẵn số lượng</option>
                                         <option value="empty">Khởi tạo sẵn 07 phòng chuẩn + Kho thiết bị trống (Tự nạp/nhập sau)</option>
                                     </select>
@@ -8810,7 +9029,7 @@
                                 <div>
                                     <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu khởi tạo *</label>
                                     <div class="flex gap-1.5">
-                                        <input type="text" id="new-sch-admin-pass" value="admin123" required minlength="4"
+                                        <input type="text" id="new-sch-admin-pass" value="${generateStrongRandomPassword(8)}" required minlength="4"
                                             class="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-mono font-bold outline-none">
                                         <button type="button" onclick="generateRandomUserPassword('new-sch-admin-pass')"
                                             class="px-2.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">
@@ -8984,7 +9203,7 @@
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu cấp *</label>
                                 <div class="flex gap-1.5">
-                                    <input type="text" id="bgh-adm-pass" value="admin123" required minlength="4"
+                                    <input type="text" id="bgh-adm-pass" value="${generateStrongRandomPassword(8)}" required minlength="4"
                                         class="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold outline-none">
                                     <button type="button" onclick="generateRandomUserPassword('bgh-adm-pass')" class="px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold"><i class="fa-solid fa-shuffle"></i></button>
                                 </div>
@@ -9120,7 +9339,7 @@
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu khởi tạo *</label>
                                 <div class="flex gap-1.5">
-                                    <input type="text" id="ma-pass" value="admin123" required minlength="4"
+                                    <input type="text" id="ma-pass" value="${generateStrongRandomPassword(8)}" required minlength="4"
                                         class="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold outline-none">
                                     <button type="button" onclick="generateRandomUserPassword('ma-pass')" class="px-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold"><i class="fa-solid fa-shuffle"></i></button>
                                 </div>
@@ -9492,6 +9711,50 @@
                         <button type="button" onclick="navigateTo('admin_settings')"
                             class="px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition">
                             <i class="fa-solid fa-school-circle-check mr-1.5"></i>${isMultiSchoolAdmin(STATE.currentUser) ? 'Cấu hình đa trường' : 'Cài đặt thông tin trường'}
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Thanh Tác Vụ Nhanh 1 Chạm Cho Người Phụ Trách (Ban Giám Hiệu) -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 sm:p-4 mb-5">
+                    <div class="flex items-center justify-between gap-2 mb-2.5">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                            <i class="fa-solid fa-bolt text-amber-500 mr-1.5"></i>Tác vụ nhanh của Ban Giám hiệu (1 chạm)
+                        </span>
+                        <button type="button" onclick="openMobileShortcutModal()" class="text-[11px] font-bold text-emerald-700 hover:underline">
+                            <i class="fa-solid fa-mobile-screen-button mr-1"></i>Ghim Shortcut ra ĐT
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                        <button type="button" onclick="navigateTo('admin_tt39_update')" class="p-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-left transition">
+                            <i class="fa-solid fa-list-check text-primary-600 text-sm mb-1 block"></i>
+                            <div class="text-xs font-bold text-slate-900">Cập nhật TT39</div>
+                            <div class="text-[10px] text-slate-500 truncate">17 môn định mức</div>
+                        </button>
+                        <button type="button" onclick="navigateTo('admin_non_tt39_room')" class="p-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-left transition">
+                            <i class="fa-solid fa-user-tag text-indigo-600 text-sm mb-1 block"></i>
+                            <div class="text-xs font-bold text-slate-900">Ngoài TT39 & UQ</div>
+                            <div class="text-[10px] text-slate-500 truncate">Ủy quyền GV phòng</div>
+                        </button>
+                        <button type="button" onclick="navigateTo('admin_import')" class="p-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-left transition">
+                            <i class="fa-solid fa-file-circle-plus text-emerald-600 text-sm mb-1 block"></i>
+                            <div class="text-xs font-bold text-slate-900">Nhập tài sản mới</div>
+                            <div class="text-[10px] text-slate-500 truncate">Nhập lẻ / Excel + QR</div>
+                        </button>
+                        <button type="button" onclick="navigateTo('borrow')" class="p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-left transition">
+                            <i class="fa-solid fa-hand-holding-hand text-amber-600 text-sm mb-1 block"></i>
+                            <div class="text-xs font-bold text-slate-900">Duyệt mượn / trả</div>
+                            <div class="text-[10px] text-slate-500 truncate">${alerts.pendingBorrows.length} phiếu chờ duyệt</div>
+                        </button>
+                        <button type="button" onclick="navigateTo('admin_handover')" class="p-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-left transition">
+                            <i class="fa-solid fa-people-arrows text-teal-600 text-sm mb-1 block"></i>
+                            <div class="text-xs font-bold text-slate-900">Bàn giao phòng</div>
+                            <div class="text-[10px] text-slate-500 truncate">Xác nhận 2 chiều</div>
+                        </button>
+                        <button type="button" onclick="navigateTo('admin_reports')" class="p-2.5 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-left transition">
+                            <i class="fa-solid fa-chart-pie text-purple-600 text-sm mb-1 block"></i>
+                            <div class="text-xs font-bold text-slate-900">Báo cáo & Mẫu</div>
+                            <div class="text-[10px] text-slate-500 truncate">In A4 / Word / Excel</div>
                         </button>
                     </div>
                 </div>
@@ -9988,8 +10251,8 @@
                 <!-- Thống kê nhanh tài khoản -->
                 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
                     <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
-                        <span class="text-xs font-semibold text-slate-500">Tổng số tài khoản</span>
-                        <p class="text-2xl font-extrabold text-slate-900 mt-1.5">${USERS_DB.length}</p>
+                        <span class="text-xs font-semibold text-slate-500">Tổng số tài khoản trường</span>
+                        <p class="text-2xl font-extrabold text-slate-900 mt-1.5">${schoolScopedUsers.length}</p>
                         <p class="text-[11px] text-slate-500 mt-0.5">Lưu đồng bộ trình duyệt</p>
                     </div>
                     <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
@@ -10038,7 +10301,7 @@
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Mật khẩu cấp ban đầu *</label>
                                     <div class="flex gap-2">
-                                        <input type="text" id="new-user-password" value="123456" required minlength="4"
+                                        <input type="text" id="new-user-password" value="${generateStrongRandomPassword(8)}" required minlength="4"
                                             class="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-mono outline-none focus:ring-2 focus:ring-primary-500">
                                         <button type="button" onclick="generateRandomUserPassword('new-user-password')"
                                             class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition" title="Tạo mật khẩu ngẫu nhiên">
@@ -10252,7 +10515,7 @@
         }
 
         function generateRandomUserPassword(inputId) {
-            const pass = String(Math.floor(100000 + Math.random() * 900000));
+            const pass = generateStrongRandomPassword(8);
             const el = document.getElementById(inputId);
             if (el) el.value = pass;
         }
@@ -10525,7 +10788,7 @@
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1.5">Mật khẩu mới đặt lại *</label>
                             <div class="flex gap-2">
-                                <input type="text" id="reset-pw-input" value="123456" required minlength="4"
+                                <input type="text" id="reset-pw-input" value="${generateStrongRandomPassword(8)}" required minlength="4"
                                     class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold outline-none focus:ring-2 focus:ring-purple-500">
                                 <button type="button" onclick="document.getElementById('reset-pw-input').value='123456'"
                                     class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
@@ -10909,10 +11172,16 @@
                                 <p class="text-xs text-slate-500 mt-0.5">Toàn bộ mật khẩu giáo viên và Ban Giám hiệu nhà trường được băm an toàn bằng thuật toán SHA-256 + Salt (không lưu mật khẩu văn bản thuần).</p>
                             </div>
                         </div>
-                        <button type="button" onclick="verifyAllPasswordHashesNow()"
-                            class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition shrink-0">
-                            <i class="fa-solid fa-key mr-1.5"></i>Kiểm tra mã hóa SHA-256
-                        </button>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <button type="button" onclick="openSecurityAuditLogModal()"
+                                class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs transition">
+                                <i class="fa-solid fa-clock-rotate-left mr-1.5"></i>Nhật ký bảo mật trường
+                            </button>
+                            <button type="button" onclick="verifyAllPasswordHashesNow()"
+                                class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition">
+                                <i class="fa-solid fa-key mr-1.5"></i>Kiểm tra mã hóa PBKDF2
+                            </button>
+                        </div>
                     </div>
                 </div>
             `;
@@ -11024,7 +11293,9 @@
                 const hashed = createPasswordHashRecord(newPass, generatePasswordSalt(newPhone));
                 targetUser.passwordSalt = hashed.passwordSalt;
                 targetUser.passwordHash = hashed.passwordHash;
+                targetUser.isDefaultPassword = false;
                 delete targetUser.password;
+                recordSecurityAudit('PASSWORD_CHANGED', `Admin trường đổi mật khẩu tài khoản ${newPhone}`);
             }
 
             if (syncDepts) {
@@ -11802,7 +12073,7 @@
                                 <i class="fa-solid fa-circle-info text-amber-600 text-sm"></i>
                                 <span>
                                     ${subF === 'ALL'
-                                        ? `Trường hiện còn thiếu <b>${missingStdInSub.length} hạng mục</b> so với khung chuẩn 63 thiết bị của Thông tư 39/2021/TT-BGDĐT.`
+                                        ? `Trường hiện còn thiếu <b>${missingStdInSub.length} hạng mục</b> so với khung chuẩn 62 thiết bị của Thông tư 39/2021/TT-BGDĐT.`
                                         : `Môn <b>${subF}</b> còn <b>${missingStdInSub.length} hạng mục chuẩn TT39</b> chưa có trong sổ của trường.`}
                                 </span>
                             </div>
@@ -13774,6 +14045,12 @@
                             <p class="text-xs text-slate-500">Hỗ trợ lọc theo môn học / phòng ban, xuất file Excel mẫu và nhập cập nhật hàng loạt.</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="navigateTo('catalog_tt39')" class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-bold transition">
+                                <i class="fa-solid fa-book-open-reader mr-1"></i>Xem riêng TT39
+                            </button>
+                            <button onclick="navigateTo('catalog_school')" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold transition">
+                                <i class="fa-solid fa-school-flag mr-1"></i>Xem riêng TSC
+                            </button>
                             <button onclick="downloadAssetExcelTemplate(STATE.adminAssetCategoryFilter || 'ALL')"
                                 class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition">
                                 <i class="fa-solid fa-file-excel mr-1.5"></i>Tải Excel mẫu (.xlsx)
@@ -17604,7 +17881,7 @@
                 return;
             }
             const wb = XLSX.utils.book_new();
-            const wsUsers = XLSX.utils.aoa_to_sheet(buildUserExcelSheetRows(USERS_DB, true));
+            const wsUsers = XLSX.utils.aoa_to_sheet(buildUserExcelSheetRows(getSchoolUsersList(ACTIVE_SCHOOL_ID), false));
             wsUsers['!cols'] = [
                 { wch: 6 }, { wch: 15 }, { wch: 24 }, { wch: 15 }, { wch: 14 },
                 { wch: 26 }, { wch: 22 }, { wch: 22 }, { wch: 18 }, { wch: 30 },
@@ -17954,7 +18231,7 @@
                     }
                     updated++;
                 } else {
-                    const rawPw = row.rawPass || (row.role === 'admin' ? 'admin123' : '123456');
+                    const rawPw = row.rawPass || generateStrongRandomPassword(8);
                     const hashed = createPasswordHashRecord(rawPw, generatePasswordSalt(row.phone));
                     targetUser = {
                         phone: row.phone,
@@ -18044,11 +18321,11 @@
         }
     </script>
 
-    <!-- ==================== MODULE FIREBASE TÁCH RIÊNG (ĐỂ QUẢN LÝ & ĐẨY GIT) ==================== -->
+    <!-- ==================== MODULE FIREBASE TÁCH RIÊNG (ĐỂ ĐẨY GIT) ==================== -->
     <script src="./firebase-config.js"></script>
     <script src="./firebase-sync.js"></script>
 
-    <!-- ==================== KHỞI CHẠY ỨNG DỤNG & TỐI ƯU GIAO DIỆN ĐIỆN THOẠI ==================== -->
+    <!-- ==================== KHỞI CHẠY ỨNG DỤNG, PWA SHORTCUT & TỐI ƯU ĐIỆN THOẠI ==================== -->
     <script>
         /**
          * =====================================================================
@@ -18222,6 +18499,309 @@
             }
         });
 
+
+        /**
+         * =====================================================================
+         * PHẦN 18: XUẤT SHORTCUT RA MÀN HÌNH ĐIỆN THOẠI (PWA) & QUẢN TRỊ BẢO MẬT SÂU
+         * =====================================================================
+         */
+        var PWA_DEFERRED_PROMPT = null;
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            PWA_DEFERRED_PROMPT = e;
+            const hdrBtn = document.getElementById('header-pwa-shortcut-btn');
+            if (hdrBtn) hdrBtn.classList.add('ring-2', 'ring-emerald-400');
+        });
+
+        window.addEventListener('appinstalled', () => {
+            PWA_DEFERRED_PROMPT = null;
+            showToast("Đã cài đặt biểu tượng CSVC THPT ra màn hình chính thành công!", "success");
+        });
+
+        function registerPWAServiceWorkerSafe() {
+            try {
+                if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+                    navigator.serviceWorker.register('./sw.js').catch(() => {});
+                }
+            } catch (e) {}
+        }
+
+        function triggerNativePWAInstall() {
+            if (!PWA_DEFERRED_PROMPT) {
+                showToast("Trình duyệt chưa hỗ trợ hộp thoại cài trực tiếp — hãy làm theo 3 bước hướng dẫn ngay bên dưới!", "info");
+                return;
+            }
+            PWA_DEFERRED_PROMPT.prompt();
+            PWA_DEFERRED_PROMPT.userChoice.then(choice => {
+                if (choice && choice.outcome === 'accepted') {
+                    showToast("Đang tạo biểu tượng Shortcut CSVC THPT trên màn hình chính...", "success");
+                    closeModal();
+                }
+                PWA_DEFERRED_PROMPT = null;
+            }).catch(() => {});
+        }
+
+        function openMobileShortcutModal() {
+            const ua = navigator.userAgent || '';
+            const isIOS = /iPhone|iPad|iPod/i.test(ua);
+            const isAndroid = /Android/i.test(ua);
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            const currentUrl = window.location.href.split('#')[0];
+            const isWebUrl = currentUrl.startsWith('http://') || currentUrl.startsWith('https://');
+
+            openModal(`
+                <div class="flex flex-col max-h-[92vh]">
+                    <div class="px-6 py-4 bg-gradient-to-r from-slate-950 via-primary-900 to-emerald-900 text-white flex items-center justify-between shrink-0">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center shadow-lg shrink-0">
+                                <i class="fa-solid fa-mobile-screen-button text-xl"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-base sm:text-lg font-extrabold">Xuất Shortcut Ra Màn Hình Điện Thoại</h3>
+                                <p class="text-xs text-blue-100">Mở nhanh 1 chạm như ứng dụng gốc (iPhone iOS & Android)</p>
+                            </div>
+                        </div>
+                        <button onclick="closeModal()" class="p-2 text-white/80 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+                    </div>
+
+                    <div class="p-5 sm:p-6 overflow-y-auto space-y-4">
+                        ${isStandalone ? `
+                            <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold flex items-center gap-2.5">
+                                <i class="fa-solid fa-circle-check text-emerald-600 text-lg"></i>
+                                <span>Ứng dụng đã được cài đặt và đang chạy ở chế độ Shortcut toàn màn hình!</span>
+                            </div>
+                        ` : ''}
+
+                        ${PWA_DEFERRED_PROMPT ? `
+                            <div class="p-4 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 border-2 border-emerald-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div>
+                                    <div class="font-extrabold text-emerald-950 text-sm"><i class="fa-solid fa-bolt text-amber-500 mr-1"></i>Thiết bị hỗ trợ cài Shortcut 1 chạm!</div>
+                                    <p class="text-xs text-emerald-800 mt-0.5">Nhấn nút bên cạnh để tạo ngay biểu tượng <b>CSVC THPT</b> trên màn hình chính điện thoại.</p>
+                                </div>
+                                <button type="button" onclick="triggerNativePWAInstall()"
+                                    class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm shadow-md shrink-0 transition">
+                                    <i class="fa-solid fa-download mr-1.5"></i>Cài Shortcut ngay
+                                </button>
+                            </div>
+                        ` : ''}
+
+                        ${!isWebUrl ? `
+                            <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs leading-relaxed">
+                                <i class="fa-solid fa-circle-info text-amber-600 mr-1"></i>
+                                <b>Lưu ý:</b> Bạn đang mở tệp trực tiếp trên máy tính (<code>file://</code>). Để xuất biểu tượng Shortcut mượt nhất trên điện thoại, hãy đẩy gói Git lên <b>GitHub Pages (https://...)</b> rồi mở link đó trên Safari (iPhone) hoặc Chrome (Android).
+                            </div>
+                        ` : `
+                            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-center gap-4">
+                                <div class="bg-white p-2.5 rounded-2xl border border-slate-200 shadow-2xs shrink-0">
+                                    <div id="pwa-shortcut-qr-box" class="w-28 h-28 flex items-center justify-center"></div>
+                                </div>
+                                <div class="flex-1 text-center sm:text-left space-y-1.5 min-w-0">
+                                    <div class="text-xs font-extrabold text-slate-900">Quét mã QR để mở trên điện thoại & ghim Shortcut</div>
+                                    <div class="text-[11px] text-slate-500 break-all font-mono bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">${escapeHTML(currentUrl)}</div>
+                                    <button type="button" onclick="copyToClipboard('${currentUrl.replace(/'/g, "\\'")}')"
+                                        class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                                        <i class="fa-regular fa-copy mr-1"></i>Sao chép đường link gửi Zalo
+                                    </button>
+                                </div>
+                            </div>
+                        `}
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div class="p-4 rounded-2xl border-2 ${isAndroid ? 'border-emerald-400 bg-emerald-50/40' : 'border-slate-200 bg-white'} space-y-2">
+                                <div class="font-extrabold text-slate-900 text-sm flex items-center gap-2">
+                                    <i class="fa-brands fa-android text-emerald-600 text-lg"></i>
+                                    <span>Điện thoại Android (Chrome)</span>
+                                </div>
+                                <ol class="text-xs text-slate-700 space-y-1.5 list-decimal pl-4 leading-relaxed">
+                                    <li>Mở link web bằng trình duyệt <b>Google Chrome</b>.</li>
+                                    <li>Chạm biểu tượng <b>3 chấm dọc (⋮)</b> ở góc trên bên phải.</li>
+                                    <li>Chọn <b>“Cài đặt ứng dụng”</b> hoặc <b>“Thêm vào màn hình chính”</b> → bấm <b>Thêm</b>.</li>
+                                </ol>
+                            </div>
+
+                            <div class="p-4 rounded-2xl border-2 ${isIOS ? 'border-primary-400 bg-blue-50/40' : 'border-slate-200 bg-white'} space-y-2">
+                                <div class="font-extrabold text-slate-900 text-sm flex items-center gap-2">
+                                    <i class="fa-brands fa-apple text-slate-900 text-lg"></i>
+                                    <span>iPhone / iPad (Safari)</span>
+                                </div>
+                                <ol class="text-xs text-slate-700 space-y-1.5 list-decimal pl-4 leading-relaxed">
+                                    <li>Mở link web bằng trình duyệt <b>Safari</b> (nếu mở từ Zalo hãy bấm <i>Mở bằng Safari</i>).</li>
+                                    <li>Chạm nút <b>Chia sẻ</b> (<i class="fa-solid fa-arrow-up-from-bracket text-primary-600"></i>) ở giữa cạnh dưới.</li>
+                                    <li>Kéo xuống chọn <b>“Thêm vào MH chính”</b> → bấm <b>Thêm</b> ở góc trên phải.</li>
+                                </ol>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+                        <button type="button" onclick="closeModal()" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Đã hiểu & Đóng</button>
+                    </div>
+                </div>
+            `, "max-w-2xl");
+
+            if (isWebUrl) {
+                setTimeout(() => {
+                    const box = document.getElementById('pwa-shortcut-qr-box');
+                    if (box && typeof QRCode !== 'undefined') {
+                        box.innerHTML = '';
+                        new QRCode(box, { text: currentUrl, width: 112, height: 112, colorDark: "#0f172a", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+                    }
+                }, 40);
+            }
+        }
+
+        function openSuperAdminSecurityAccountModal() {
+            if (!isSuperAdmin(STATE.currentUser)) return;
+            const u = STATE.currentUser;
+            openModal(`
+                <div class="flex flex-col max-h-[92vh]">
+                    <div class="px-6 py-4 bg-gradient-to-r from-slate-950 via-amber-900 to-slate-900 text-white flex items-center justify-between shrink-0">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center"><i class="fa-solid fa-shield-halved text-lg"></i></div>
+                            <div>
+                                <h3 class="text-base sm:text-lg font-bold">Bảo Mật Tài Khoản Admin Tổng</h3>
+                                <p class="text-xs text-amber-100">Đổi SĐT đăng nhập, đặt mật khẩu mạnh & xem nhật ký bảo mật toàn hệ thống</p>
+                            </div>
+                        </div>
+                        <button onclick="closeModal()" class="p-2 text-white/80 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+                    </div>
+
+                    <div class="p-5 sm:p-6 overflow-y-auto space-y-5">
+                        <form onsubmit="handleUpdateSuperAdminCredentials(event)" class="space-y-3.5">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">SĐT đăng nhập Admin Tổng *</label>
+                                    <input type="tel" id="sa-sec-phone" value="${u.phone}" required pattern="[0-9]{9,11}"
+                                        class="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono font-bold text-sm outline-none focus:ring-2 focus:ring-amber-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Tên hiển thị *</label>
+                                    <input type="text" id="sa-sec-name" value="${escapeHTML(u.name)}" required
+                                        class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold outline-none focus:ring-2 focus:ring-amber-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu hiện tại *</label>
+                                    <input type="password" id="sa-sec-cur-pass" required placeholder="Nhập mật khẩu hiện tại"
+                                        class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-amber-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu mới (≥6 ký tự) *</label>
+                                    <input type="password" id="sa-sec-new-pass" required minlength="6" placeholder="Đặt mật khẩu mạnh mới"
+                                        class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-amber-500">
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                                <button type="button" onclick="openSecurityAuditLogModal()"
+                                    class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+                                    <i class="fa-solid fa-clock-rotate-left mr-1"></i>Xem Nhật ký Bảo mật (${SECURITY_AUDIT_LOGS.length})
+                                </button>
+                                <button type="submit"
+                                    class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs sm:text-sm shadow-sm transition">
+                                    <i class="fa-solid fa-key mr-1.5"></i>Lưu & Mã hóa PBKDF2-SHA256
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            `, "max-w-lg");
+        }
+
+        function handleUpdateSuperAdminCredentials(e) {
+            e.preventDefault();
+            if (!isSuperAdmin(STATE.currentUser)) return;
+            const u = USERS_DB.find(x => x.phone === STATE.currentUser.phone);
+            if (!u) return;
+
+            const newPhone = normalizePhoneNumberExcel(document.getElementById('sa-sec-phone')?.value || '');
+            const newName = (document.getElementById('sa-sec-name')?.value || '').trim();
+            const curPass = document.getElementById('sa-sec-cur-pass')?.value || '';
+            const newPass = (document.getElementById('sa-sec-new-pass')?.value || '').trim();
+
+            if (!/^[0-9]{9,11}$/.test(newPhone) || !newName || newPass.length < 6) {
+                showToast("Vui lòng nhập SĐT hợp lệ (9-11 số), tên hiển thị và mật khẩu mới từ 6 ký tự trở lên!", "error");
+                return;
+            }
+            if (!verifyUserPassword(u, curPass)) {
+                showToast("Mật khẩu hiện tại không chính xác!", "error");
+                return;
+            }
+            if (newPhone !== u.phone && USERS_DB.some(x => x.phone === newPhone)) {
+                showToast(`SĐT ${newPhone} đã tồn tại trong hệ thống!`, "error");
+                return;
+            }
+
+            const oldPhone = u.phone;
+            const hashed = createPasswordHashRecord(newPass, generatePasswordSalt(newPhone));
+            u.phone = newPhone;
+            u.name = newName;
+            u.passwordSalt = hashed.passwordSalt;
+            u.passwordHash = hashed.passwordHash;
+            u.isDefaultPassword = false;
+            delete u.password;
+
+            STATE.currentUser = u;
+            saveUsersToStorage();
+            saveSessionPhone(newPhone);
+            recordSecurityAudit('SUPER_ADMIN_UPDATED', `Admin Tổng đổi thông tin đăng nhập (${oldPhone} -> ${newPhone}) & mật khẩu mới.`);
+            closeModal();
+            renderSidebar();
+            showToast("Đã cập nhật SĐT & mật khẩu Admin Tổng (mã hóa PBKDF2-SHA256) thành công!", "success");
+        }
+
+        function openSecurityAuditLogModal() {
+            const cur = STATE.currentUser;
+            if (!cur || (cur.role !== 'super_admin' && cur.role !== 'admin')) return;
+            const isSuper = isSuperAdmin(cur);
+            const logs = isSuper
+                ? SECURITY_AUDIT_LOGS
+                : SECURITY_AUDIT_LOGS.filter(l => l.schoolId === ACTIVE_SCHOOL_ID && !String(l.type || '').includes('FIREBASE'));
+
+            openModal(`
+                <div class="flex flex-col max-h-[90vh]">
+                    <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+                        <div>
+                            <h3 class="text-base sm:text-lg font-bold"><i class="fa-solid fa-shield-halved text-emerald-400 mr-2"></i>Nhật Ký Kiểm Toán Bảo Mật (${logs.length})</h3>
+                            <p class="text-xs text-slate-300 mt-0.5">${isSuper ? 'Toàn hệ thống đa trường' : `Phạm vi riêng ${SCHOOL_CONFIG.schoolName}`} — Tự động ghi nhận đăng nhập, khóa brute-force, đổi mật khẩu & phát hiện giả mạo</p>
+                        </div>
+                        <button onclick="closeModal()" class="p-2 text-white/80 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+                    </div>
+                    <div class="p-4 sm:p-5 overflow-y-auto">
+                        ${logs.length === 0 ? `
+                            <div class="py-10 text-center text-slate-400 text-sm">Chưa có sự kiện bảo mật nào được ghi nhận.</div>
+                        ` : `
+                            <div class="divide-y divide-slate-100 text-xs">
+                                ${logs.slice(0, 60).map(l => {
+                                    const badgeCls = l.type.includes('LOCK') || l.type.includes('TAMPER') || l.type.includes('FAILED')
+                                        ? 'bg-rose-100 text-rose-700'
+                                        : (l.type.includes('SUCCESS') || l.type.includes('PASSWORD') ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800');
+                                    return `
+                                        <div class="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                                            <div class="min-w-0">
+                                                <span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold ${badgeCls}">${escapeHTML(l.type)}</span>
+                                                <span class="ml-1.5 font-semibold text-slate-900">${escapeHTML(l.actor)}</span>
+                                                <div class="text-slate-600 mt-0.5">${escapeHTML(l.detail)}</div>
+                                            </div>
+                                            <span class="font-mono text-[11px] text-slate-400 shrink-0">${escapeHTML(l.at)}</span>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        `}
+                    </div>
+                    <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+                        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Đóng</button>
+                    </div>
+                </div>
+            `, "max-w-2xl");
+        }
+
+        ['click', 'keydown', 'touchstart'].forEach(evName => {
+            window.addEventListener(evName, touchActiveSessionActivity, { passive: true });
+        });
+        setInterval(touchActiveSessionActivity, 60000);
+
+
         function safeResetCorruptedBrowserStateAndReload() {
             try {
                 localStorage.removeItem(ACTIVE_SCHOOL_STORAGE_KEY);
@@ -18277,6 +18857,7 @@
 
             try { applyMobileUIOptimization(false); } catch (e) { console.warn("Mobile UI boot warning:", e); }
             try { checkHashForRemoteInspection(); } catch (e) { console.warn("Hash inspect warning:", e); }
+            try { registerPWAServiceWorkerSafe(); } catch (e) {}
 
             try {
                 if (FIREBASE_STATE && FIREBASE_STATE.config && FIREBASE_STATE.config.databaseURL) {

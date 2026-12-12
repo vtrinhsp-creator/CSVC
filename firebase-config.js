@@ -1,16 +1,6 @@
 /**
- * =====================================================================
- * CẤU HÌNH 01 FIREBASE TỔNG CHO TOÀN HỆ THỐNG QUẢN LÝ CSVC THPT
- * =====================================================================
- * HƯỚNG DẪN:
- * 1. Mở Firebase Console -> Project Settings -> Web App -> Sao chép các giá trị
- *    apiKey, authDomain, databaseURL, projectId, storageBucket, messagingSenderId, appId
- *    rồi điền vào mục `config` bên dưới.
- * 2. Hoặc mở web bằng Tài khoản Admin Tổng (0999999999 / admin2026) ->
- *    vào mục "Quản lý Firebase & Đồng bộ" -> dán mã -> bấm nút
- *    "Tải firebase-config.js (Đẩy Git)" rồi chép đè file này!
- * 3. Khi file này đã có thông số hợp lệ, TẤT CẢ các trường mở web trên GitHub Pages
- *    sẽ tự động đồng bộ ngầm về cùng 01 Firebase Tổng (BGH trường không thấy cấu hình).
+ * CẤU HÌNH 01 FIREBASE TỔNG — HỆ THỐNG QUẢN LÝ CSVC THPT (V4)
+ * Đăng nhập Admin Tổng -> Quản lý Firebase & Đồng bộ -> bấm "Tải firebase-config.js (Đẩy Git)" rồi chép đè file này.
  */
 window.MASTER_FIREBASE_CONFIG = {
     rootPath: "csvc_thpt_giavienb",

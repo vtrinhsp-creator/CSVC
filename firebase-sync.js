@@ -1,9 +1,6 @@
 /**
  * =====================================================================
- * MODULE QUẢN LÝ & ĐỒNG BỘ 01 FIREBASE TỔNG (TÁCH RIÊNG ĐỂ ĐẨY GIT)
- * - Độc quyền hiển thị & quản trị trên Tài khoản Admin Tổng (0999999999)
- * - Tự động đồng bộ ngầm tất cả các trường về nhánh schools/{MaTruong}
- * - Ẩn hoàn toàn mọi thông tin kết nối trên Tài khoản Admin BGH trường
+ * MODULE QUẢN LÝ & ĐỒNG BỘ 01 FIREBASE TỔNG (V4 — BẢO MẬT SÂU & ĐA TRƯỜNG)
  * =====================================================================
  */
 
@@ -43,14 +40,11 @@ function isPlaceholderFirebaseConfig(cfg) {
     const api = String(cfg.apiKey || '').trim();
     const dbUrl = String(cfg.databaseURL || '').trim();
     if (!api || !dbUrl) return true;
-    if (api.includes('DAN_API_KEY') || api.includes('YOUR_') || dbUrl.includes('TEN_DU_AN') || dbUrl.includes('YOUR_')) {
-        return true;
-    }
+    if (api.includes('DAN_API_KEY') || api.includes('YOUR_') || dbUrl.includes('TEN_DU_AN') || dbUrl.includes('YOUR_')) return true;
     return false;
 }
 
 function loadFirebaseConfigFromStorage() {
-    // Ưu tiên 1: Nạp cấu hình mặc định từ file tách riêng firebase-config.js (khi triển khai lên Git / GitHub Pages)
     try {
         const master = window.MASTER_FIREBASE_CONFIG;
         if (master && typeof master === 'object') {
@@ -66,21 +60,15 @@ function loadFirebaseConfigFromStorage() {
         }
     } catch (e) {}
 
-    // Ưu tiên 2: Cấu hình Admin Tổng đã lưu cục bộ trên trình duyệt (ghi đè nếu có)
     try {
-        const raw = localStorage.getItem(FIREBASE_CONFIG_STORAGE_KEY);
-        if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed) {
-                if (parsed.config && !isPlaceholderFirebaseConfig(parsed.config)) {
-                    FIREBASE_STATE.config = parsed.config;
-                }
-                if (parsed.rootPath) FIREBASE_STATE.rootPath = parsed.rootPath;
-                FIREBASE_STATE.autoSync = parsed.autoSync !== false;
-                if (parsed.securityMode) FIREBASE_STATE.securityMode = parsed.securityMode;
-                if (parsed.writeSecret) FIREBASE_STATE.writeSecret = parsed.writeSecret;
-                if (parsed.authEmail) FIREBASE_STATE.authEmail = parsed.authEmail;
-            }
+        const parsed = secGetItem(FIREBASE_CONFIG_STORAGE_KEY, true);
+        if (parsed && typeof parsed === 'object') {
+            if (parsed.config && !isPlaceholderFirebaseConfig(parsed.config)) FIREBASE_STATE.config = parsed.config;
+            if (parsed.rootPath) FIREBASE_STATE.rootPath = parsed.rootPath;
+            FIREBASE_STATE.autoSync = parsed.autoSync !== false;
+            if (parsed.securityMode) FIREBASE_STATE.securityMode = parsed.securityMode;
+            if (parsed.writeSecret) FIREBASE_STATE.writeSecret = parsed.writeSecret;
+            if (parsed.authEmail) FIREBASE_STATE.authEmail = parsed.authEmail;
         }
     } catch (e) {}
 }
@@ -99,8 +87,7 @@ function downloadFirebaseConfigFileForGit() {
     }
     const fileContent = [
         "/**",
-        " * CẤU HÌNH FIREBASE TỔNG — HỆ THỐNG QUẢN LÝ CSVC THPT",
-        " * File tách riêng khỏi index.html để quản lý và đẩy lên Git/GitHub Pages.",
+        " * CẤU HÌNH 01 FIREBASE TỔNG — HỆ THỐNG QUẢN LÝ CSVC THPT (V4 BẢO MẬT & PWA)",
         " * Chỉ Admin Tổng quản trị file này; Admin nhà trường (BGH) không thấy thông tin kết nối.",
         " */",
         "window.MASTER_FIREBASE_CONFIG = {",
@@ -122,20 +109,19 @@ function downloadFirebaseConfigFileForGit() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast("Đã tải xuống file firebase-config.js! Chỉ cần chép đè vào thư mục Git và push lên GitHub.", "success");
+    recordSecurityAudit('FIREBASE_CONFIG_EXPORTED', 'Admin Tổng đã xuất file firebase-config.js để đẩy lên Git');
+    showToast("Đã tải file firebase-config.js! Chép đè vào thư mục Git và push lên GitHub.", "success");
 }
 
 function saveFirebaseConfigToStorage() {
-    try {
-        localStorage.setItem(FIREBASE_CONFIG_STORAGE_KEY, JSON.stringify({
-            config: FIREBASE_STATE.config,
-            rootPath: FIREBASE_STATE.rootPath,
-            autoSync: FIREBASE_STATE.autoSync,
-            securityMode: FIREBASE_STATE.securityMode,
-            writeSecret: FIREBASE_STATE.writeSecret,
-            authEmail: FIREBASE_STATE.authEmail
-        }));
-    } catch (e) {}
+    secSetItem(FIREBASE_CONFIG_STORAGE_KEY, {
+        config: FIREBASE_STATE.config,
+        rootPath: FIREBASE_STATE.rootPath,
+        autoSync: FIREBASE_STATE.autoSync,
+        securityMode: FIREBASE_STATE.securityMode,
+        writeSecret: FIREBASE_STATE.writeSecret,
+        authEmail: FIREBASE_STATE.authEmail
+    });
 }
 
 function buildFirebaseSecurityRulesJSON() {
@@ -519,10 +505,12 @@ function applyRemoteFirebaseSnapshot(data) {
             }
         }
 
-        // 3. Lưu dữ liệu TẤT CẢ các trường (schools/{sid}) từ 01 Firebase Tổng vào localStorage đúng khóa từng trường
+        // 3. Cô lập dữ liệu theo quyền: Admin Tổng đồng bộ tất cả trường; BGH/GV chỉ nạp đúng dữ liệu trường của mình!
+        const allowAllSchoolsLocal = isSuperAdmin(STATE.currentUser);
         if (data.schools && typeof data.schools === 'object') {
             Object.entries(data.schools).forEach(([sid, sNode]) => {
                 if (!sNode || typeof sNode !== 'object') return;
+                if (!allowAllSchoolsLocal && sid !== ACTIVE_SCHOOL_ID) return;
                 FIREBASE_STATE.schoolSyncMeta[sid] = sNode._syncMeta || {
                     schoolId: sid,
                     lastSyncedAt: (data.updatedAt || '').slice(0, 16).replace('T', ' ') || 'Cloud',
@@ -1663,8 +1651,7 @@ function renderSuperAdminFirebaseView(container) {
                             <i class="fa-solid fa-plug-circle-bolt mr-1.5"></i>Lưu & Kết nối Firebase ngay
                         </button>
                         <button type="button" onclick="downloadFirebaseConfigFileForGit()"
-                            class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold text-xs sm:text-sm shadow-sm transition"
-                            title="Xuất file firebase-config.js đã điền sẵn cấu hình để đẩy lên GitHub">
+                            class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold text-xs sm:text-sm shadow-sm transition">
                             <i class="fa-brands fa-git-alt mr-1.5"></i>Tải firebase-config.js (Đẩy Git)
                         </button>
                         ${isConn ? `
@@ -1696,7 +1683,6 @@ function renderSuperAdminFirebaseView(container) {
                     <div class="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 text-xs text-blue-950 space-y-1.5">
                         <div class="font-bold"><i class="fa-solid fa-shield-halved text-primary-600 mr-1"></i>Phân tách quyền rõ ràng:</div>
                         <ul class="list-disc pl-4 space-y-1 text-[11px]">
-                            <li><b>Trạng thái file tách riêng:</b> ${FIREBASE_STATE.loadedFromConfigFile ? '<span class="text-emerald-700 font-bold">Đã nạp từ firebase-config.js</span>' : '<span class="text-amber-800 font-bold">Chưa điền trong firebase-config.js (đang dùng cấu hình trình duyệt)</span>'}.</li>
                             <li>Chỉ <b>Admin Tổng</b> mới xem và chỉnh sửa được cấu hình Firebase & Rules.</li>
                             <li><b>Admin nhà trường</b> hoàn toàn không thấy mục quản lý Firebase; mọi thao tác của trường tự động đồng bộ nền an toàn theo kết nối Admin Tổng đã cấp.</li>
                         </ul>

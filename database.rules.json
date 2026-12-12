@@ -1,8 +1,21 @@
 {
   "rules": {
+    ".read": false,
+    ".write": false,
     "csvc_thpt_giavienb": {
       ".read": "auth != null",
-      ".write": "auth != null"
+      ".write": "auth != null",
+      "users": {
+        ".validate": "newData.exists()"
+      },
+      "schoolsRegistry": {
+        ".validate": "newData.exists()"
+      },
+      "schools": {
+        "$schoolId": {
+          ".validate": "newData.exists()"
+        }
+      }
     }
   }
 }

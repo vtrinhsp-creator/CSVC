@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Admin CSVC">
+    <meta name="application-name" content="CSVC THPT">
+    <link rel="manifest" href="./manifest-admin.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
+    <title>Cổng Quản Trị Hệ Thống (Admin Tổng) — Quản Lý CSVC Đa Trường</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- QRCode.js để sinh mã QR động -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Chart.js cho Báo cáo thống kê -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- HTML5-QRCode để quét mã QR qua camera điện thoại/máy tính -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <!-- SheetJS (XLSX) để đọc & xuất file Excel (.xlsx) mẫu -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Firebase SDK (App, Auth & Realtime Database) để đồng bộ & bảo mật thời gian thực -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#2563eb',
+                            600: '#1d4ed8',
+                            700: '#1e40af',
+                            800: '#1e3a8a',
+                            900: '#172554',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at 0% 0%, #eff6ff 0%, #f8fafc 42%, #f1f5f9 100%);
+            min-height: 100vh;
+        }
+        .glass-header {
+            background: rgba(255, 255, 255, 0.86);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+        }
+        .stat-card {
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+        }
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 24px -8px rgba(15, 23, 42, 0.1);
+        }
+        .room-pill {
+            transition: all 0.18s ease;
+        }
+        .room-pill:hover {
+            transform: translateY(-1px);
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.22s ease-out;
+        }
+        /* Tùy chỉnh thanh cuộn gọn gàng */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* CSS dành riêng cho in ấn biểu mẫu Nhà nước & tem mã QR */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #print-area, #print-area * {
+                visibility: visible;
+            }
+            #print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 12px;
+                background: white !important;
+                color: black !important;
+                box-shadow: none !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+        .official-doc {
+            font-family: 'Times New Roman', Times, serif;
+            color: #111827;
+            line-height: 1.5;
+        }
+        .official-doc table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+        .official-doc th, .official-doc td {
+            border: 1px solid #1f2937;
+            padding: 6px 8px;
+        }
+        .asset-thumb-box {
+            background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+            border: 1px solid #e2e8f0;
+        }
+        .qr-quick-card {
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .qr-quick-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12);
+        }
+
+        /* ==================== TỐI ƯU HÓA GIAO DIỆN ĐIỆN THOẠI (MOBILE MODE) ==================== */
+        body.mobile-mode {
+            -webkit-tap-highlight-color: transparent;
+        }
+        body.mobile-mode #main-content {
+            padding: 12px 12px 92px 12px !important;
+        }
+        body.mobile-mode footer {
+            padding-bottom: 88px !important;
+        }
+        body.mobile-mode input,
+        body.mobile-mode select,
+        body.mobile-mode textarea {
+            font-size: 16px !important; /* Ngăn tự động phóng to trên iOS Safari */
+        }
+        body.mobile-mode button,
+        body.mobile-mode a {
+            touch-action: manipulation;
+        }
+        body.mobile-mode .overflow-x-auto {
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: thin;
+        }
+        body.mobile-mode table th,
+        body.mobile-mode table td {
+            padding-left: 10px !important;
+            padding-right: 10px !important;
+        }
+        body.mobile-mode #toast-container {
+            bottom: 84px !important;
+            right: 12px !important;
+            left: 12px !important;
+            max-width: none !important;
+        }
+        body.mobile-mode #modal-root {
+            padding: 8px !important;
+            align-items: flex-end !important;
+        }
+        body.mobile-mode #modal-container {
+            max-height: 90vh !important;
+            border-radius: 20px 20px 16px 16px !important;
+        }
+        #mobile-bottom-nav {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            padding-bottom: env(safe-area-inset-bottom, 6px);
+            box-shadow: 0 -6px 24px -6px rgba(15, 23, 42, 0.14);
+        }
+        .quick-chip {
+            transition: all 0.14s ease;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .quick-chip:active {
+            transform: scale(0.96);
+        }
+        body.mobile-mode header {
+            padding: 10px 12px !important;
+        }
+        body.mobile-mode #page-title {
+            font-size: 15px !important;
+            line-height: 1.25 !important;
+        }
+        body.mobile-mode .stat-card {
+            padding: 12px !important;
+        }
+        @media print {
+            #mobile-bottom-nav {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased overflow-x-hidden">
+
+    <!-- ==================== KHUNG ỨNG DỤNG CHÍNH ==================== -->
+    <div class="min-h-screen flex flex-col lg:flex-row">
+
+        <!-- Lớp phủ tối khi mở Sidebar trên điện thoại -->
+        <div id="mobile-sidebar-backdrop" onclick="toggleMobileSidebar(false)"
+            class="fixed inset-0 bg-slate-900/50 z-40 hidden lg:hidden backdrop-blur-xs transition-opacity"></div>
+
+        <!-- ==================== THANH MENU BÊN TRÁI (SIDEBAR) ==================== -->
+        <aside id="sidebar"
+            class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-gradient-to-b from-slate-950 via-slate-900 to-indigo-950 text-slate-100 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out shadow-2xl border-r border-slate-800/80 shrink-0">
+
+            <!-- Logo & Tên trường -->
+            <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="brand-logo-box" class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/30 shrink-0 overflow-hidden">
+                        <i class="fa-solid fa-school text-white text-lg"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 id="brand-dept-name" class="font-bold text-xs leading-tight tracking-wide text-white truncate">SỞ GIÁO DỤC VÀ ĐÀO TẠO NINH BÌNH</h1>
+                        <p id="brand-school-name" class="text-[11px] text-blue-300 font-semibold mt-0.5 truncate">TRƯỜNG THPT GIA VIỄN B</p>
+                    </div>
+                </div>
+                <button onclick="toggleMobileSidebar(false)" class="lg:hidden p-2 text-slate-400 hover:text-white rounded-lg">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Thông tin tài khoản đang đăng nhập -->
+            <div id="sidebar-user-card" class="mx-4 mt-4 p-3 rounded-xl bg-slate-800/80 border border-slate-700/70">
+                <!-- Render bằng JS -->
+            </div>
+
+            <!-- Bộ chuyển trường nhanh (Chỉ hiển thị cho Admin quản lý nhiều trường) -->
+            <div id="sidebar-school-switcher-wrap" class="hidden mx-4 mt-2.5 p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/30">
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1">
+                    <i class="fa-solid fa-building-columns mr-1"></i>Đang quản trị trường:
+                </label>
+                <select id="sidebar-school-switcher" onchange="switchActiveSchool(this.value)"
+                    class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 text-white border border-amber-400/40 text-xs font-bold outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer">
+                </select>
+            </div>
+
+            <!-- Danh sách Menu điều hướng -->
+            <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-6" id="sidebar-nav">
+                <!-- Menu Chung & Giáo viên -->
+                <div id="sidebar-public-section">
+                    <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                        Danh mục chung & Giáo viên
+                    </p>
+                    <div class="space-y-1" id="nav-public">
+                        <!-- Render bằng JS -->
+                    </div>
+                </div>
+
+                <!-- Menu Quản trị Admin (Chỉ hiển thị khi đăng nhập tài khoản Admin) -->
+                <div id="sidebar-admin-section" class="hidden">
+                    <div class="px-3 flex items-center justify-between mb-2">
+                        <p id="sidebar-admin-heading" class="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
+                            <i class="fa-solid fa-shield-halved mr-1"></i> Tài khoản Admin
+                        </p>
+                        <span id="admin-lock-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400"></span>
+                    </div>
+                    <div class="space-y-1" id="nav-admin">
+                        <!-- Render bằng JS -->
+                    </div>
+                </div>
+            </nav>
+
+            <!-- Footer Sidebar -->
+            <div class="p-3.5 border-t border-slate-800 space-y-2 text-center">
+                <button id="sidebar-qr-btn" onclick="openQRScannerModal()"
+                    class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-semibold text-sm shadow-lg shadow-emerald-900/40 flex items-center justify-center gap-2 transition">
+                    <i class="fa-solid fa-qrcode"></i>
+                    <span>Quét QR / Kiểm tra từ xa</span>
+                </button>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button id="sidebar-pwa-shortcut-btn" type="button" onclick="openMobileShortcutModal()"
+                        class="py-2 px-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 text-[11px] font-bold border border-amber-400/35 flex items-center justify-center gap-1.5 transition"
+                        title="Xuất biểu tượng Shortcut ra màn hình chính điện thoại">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                        <span>Shortcut ĐT</span>
+                    </button>
+                    <button id="sidebar-mobile-mode-btn" type="button" onclick="toggleManualMobileMode()"
+                        class="py-2 px-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 text-[11px] font-medium border border-slate-700/80 flex items-center justify-center gap-1.5 transition"
+                        title="Chuyển chế độ giao diện Điện thoại / Máy tính">
+                        <i class="fa-solid fa-display text-blue-400"></i>
+                        <span>Tự động</span>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ==================== VÙNG NỘI DUNG CHÍNH ==================== -->
+        <div class="flex-1 flex flex-col min-w-0">
+
+            <!-- Header Trên Cùng -->
+            <header class="sticky top-0 z-30 glass-header border-b border-slate-200/80 px-3 sm:px-6 py-3 flex items-center justify-between gap-2.5 shadow-2xs">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <button onclick="toggleMobileSidebar(true)"
+                        class="lg:hidden p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition shrink-0">
+                        <i class="fa-solid fa-bars text-base"></i>
+                    </button>
+                    <div class="min-w-0 flex-1">
+                        <h2 id="page-title" class="text-sm sm:text-lg font-extrabold text-slate-900 truncate">
+                            Danh mục thiết bị
+                        </h2>
+                        <p id="page-subtitle" class="text-[11px] sm:text-xs text-slate-500 truncate hidden md:block">
+                            Hệ thống quản lý Thiết bị dạy học tối thiểu thuộc tài sản công & Tài sản công
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Nút thao tác nhanh trên Header -->
+                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <select id="global-school-switcher" onchange="switchActiveSchool(this.value)"
+                        title="Chuyển nhanh trường học đang quản trị (Admin quản lý nhiều trường)"
+                        class="hidden max-w-[140px] sm:max-w-[200px] px-2 sm:px-2.5 py-1.5 rounded-xl bg-amber-50 text-amber-900 border border-amber-300 text-[11px] sm:text-xs font-extrabold outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer">
+                    </select>
+                    <select id="global-school-year-select" onchange="switchActiveSchoolYear(this.value)"
+                        title="Chọn năm học để xem hoặc đối chiếu lịch sử"
+                        class="inline-block max-w-[116px] sm:max-w-none px-2 sm:px-2.5 py-1.5 rounded-xl bg-blue-50 text-primary-800 border border-blue-200 text-[11px] sm:text-xs font-bold outline-none focus:ring-2 focus:ring-primary-500 cursor-pointer">
+                        <option value="2026 - 2027">NH: 2026 - 2027</option>
+                    </select>
+                    <span id="header-firebase-sync-pill" onclick="handleHeaderFirebasePillClick()"
+                        title="Trạng thái tự động cập nhật dữ liệu"
+                        class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-semibold cursor-pointer hover:bg-slate-200 transition">
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                        <span>Firebase: Cục bộ</span>
+                    </span>
+                    <button id="header-quick-comm-btn" onclick="navigateTo('quick_comm')" title="Trao đổi nhanh 1 chạm với Quản lý / Giáo viên"
+                        class="relative inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 text-xs font-bold transition">
+                        <i class="fa-solid fa-comments"></i>
+                        <span class="hidden xl:inline">Trao đổi nhanh</span>
+                        <span id="header-unread-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center shadow-xs">0</span>
+                    </button>
+                    <button id="header-teacher-guide-btn" onclick="navigateTo('teacher_guide')" title="Hướng dẫn sử dụng nhanh cho Giáo viên"
+                        class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-sky-50 text-sky-800 hover:bg-sky-100 border border-sky-200 text-xs font-bold transition">
+                        <i class="fa-solid fa-circle-question text-sky-600"></i>
+                        <span class="hidden lg:inline">Hướng dẫn GV</span>
+                    </button>
+                    <button id="header-pwa-shortcut-btn" onclick="openMobileShortcutModal()" title="Cài biểu tượng ứng dụng (Shortcut) ra màn hình chính điện thoại"
+                        class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold transition">
+                        <i class="fa-solid fa-mobile-screen-button text-emerald-600"></i>
+                        <span class="hidden md:inline">Shortcut ĐT</span>
+                    </button>
+                    <button onclick="navigateTo('login')" id="header-auth-btn"
+                        class="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold shadow-sm transition">
+                        <i class="fa-solid fa-phone"></i>
+                        <span class="hidden sm:inline">Đăng nhập SĐT</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Banner chế độ Admin Tổng đang vào quản trị trực tiếp 1 trường cụ thể -->
+            <div id="super-managing-school-banner" class="hidden bg-gradient-to-r from-slate-950 via-amber-900 to-slate-900 text-white border-b border-amber-400/50 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs no-print">
+                <div class="flex items-center gap-2 font-bold min-w-0">
+                    <span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold shrink-0"><i class="fa-solid fa-crown mr-1"></i>ADMIN TỔNG</span>
+                    <span id="super-managing-school-text" class="truncate">Đang quản trị trực tiếp dữ liệu trường</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <select id="super-banner-school-select" onchange="enterSchoolWorkspaceAsSuperAdmin(this.value, STATE.currentTab)"
+                        class="px-2.5 py-1 rounded-lg bg-slate-900 text-amber-200 border border-amber-400/50 text-xs font-bold outline-none cursor-pointer">
+                    </select>
+                    <button type="button" onclick="openSuperReportsForSingleSchool(ACTIVE_SCHOOL_ID)"
+                        class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold text-xs transition">
+                        <i class="fa-solid fa-chart-pie mr-1"></i>Báo cáo trường này
+                    </button>
+                    <button type="button" onclick="exitSchoolWorkspaceAsSuperAdmin()"
+                        class="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow-xs transition">
+                        <i class="fa-solid fa-arrow-left mr-1"></i>Về Trung tâm Admin Tổng
+                    </button>
+                </div>
+            </div>
+
+            <!-- Banner cảnh báo khi đang tra cứu dữ liệu năm học cũ (chỉ đọc) -->
+            <div id="archive-year-banner" class="hidden bg-amber-50 border-b border-amber-300 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 no-print">
+                <div class="flex items-center gap-2 font-semibold">
+                    <i class="fa-solid fa-clock-rotate-left text-amber-600"></i>
+                    <span id="archive-year-banner-text">Đang tra cứu dữ liệu lịch sử năm học đã chốt sổ (Chế độ chỉ đọc).</span>
+                </div>
+                <button type="button" onclick="switchActiveSchoolYear(SCHOOL_CONFIG.schoolYear)"
+                    class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition">
+                    <i class="fa-solid fa-rotate-left mr-1"></i>Quay về Năm học hiện hành
+                </button>
+            </div>
+
+            <!-- Container Nội Dung Động -->
+            <main id="main-content" class="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+                <!-- Nội dung các trang sẽ được render tại đây -->
+            </main>
+
+            <!-- Chân trang -->
+            <footer class="border-t border-slate-200 bg-white py-4 px-6 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
+                <div>
+                    <span id="footer-brand-name" class="font-semibold text-slate-700">Hệ thống Quản lý Cơ sở Vật chất Trường THPT Gia Viễn B, tỉnh Ninh Bình</span> — Áp dụng Thông tư 39/2021/TT-BGDĐT & Quy định kiểm kê tài sản công.
+                    <span class="text-slate-400"> • Tác giả: Phạm Văn Trịnh (GV Trường THPT Gia Viễn B, Ninh Bình)</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span id="firebase-footer-status" class="hidden inline-flex items-center gap-1.5 text-slate-600 font-medium">
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                        Lưu cục bộ (Chưa kết nối Firebase)
+                    </span>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <!-- ==================== THANH ĐIỀU HƯỚNG DƯỚI CÙNG CHO ĐIỆN THOẠI ==================== -->
+    <nav id="mobile-bottom-nav" class="hidden fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200/90 px-2 pt-1.5 pb-2 no-print">
+        <!-- Render tự động theo vai trò khi đăng nhập trên điện thoại -->
+    </nav>
+
+    <!-- ==================== VÙNG IN ẤN ẨN (DÙNG KHI IN BIỂU MẪU / TEM QR) ==================== -->
+    <div id="print-area" class="hidden"></div>
+
+    <!-- ==================== MODAL CHUNG (QR, KIỂM TRA TỪ XA, XÁC NHẬN, BIỂU MẪU) ==================== -->
+    <div id="modal-root" class="fixed inset-0 z-[60] hidden items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+        <div id="modal-container" class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden animate-fade-in">
+            <!-- Nội dung modal động -->
+        </div>
+    </div>
+
+    <!-- ==================== THÔNG BÁO TOAST ==================== -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- ==================== CỔNG QUẢN TRỊ HỆ THỐNG ĐỘC LẬP (CHỈ DÀNH CHO ADMIN TỔNG) ==================== -->
+    <script>
+        window.__CSVC_PORTAL_MODE__ = 'admin';
+        window.__CSVC_HAS_SEPARATE_PORTAL_FILES__ = true;
+    </script>
+    <script src="./firebase-config.js"></script>
+    <script src="./app-core.js"></script>
+    <script src="./firebase-sync.js"></script>
+</body>
+</html>

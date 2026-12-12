@@ -1,10 +1,13 @@
-const CACHE_NAME = 'csvc-thpt-pwa-v4';
+const CACHE_NAME = 'csvc-thpt-pwa-v5';
 const APP_SHELL = [
     './',
     './index.html',
+    './admin.html',
+    './app-core.js',
     './firebase-config.js',
     './firebase-sync.js',
     './manifest.json',
+    './manifest-admin.json',
     './icon-192.png',
     './icon-512.png'
 ];

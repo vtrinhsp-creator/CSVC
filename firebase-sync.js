@@ -1,6 +1,6 @@
 /**
  * =====================================================================
- * MODULE QUẢN LÝ & ĐỒNG BỘ 01 FIREBASE TỔNG (V4 — BẢO MẬT SÂU & ĐA TRƯỜNG)
+ * MODULE ĐỒNG BỘ 01 FIREBASE TỔNG (V5 — CÔ LẬP DỮ LIỆU ĐA TRƯỜNG)
  * =====================================================================
  */
 
@@ -209,7 +209,7 @@ function verifyAllPasswordHashesNow() {
     });
     saveUsersToStorage();
     const scopedCnt = isSuperAdmin(STATE.currentUser) ? USERS_DB.length : getSchoolUsersList(ACTIVE_SCHOOL_ID).length;
-    showToast(`Kiểm tra hoàn tất: 100% (${scopedCnt}/${scopedCnt}) tài khoản đã mã hóa SHA-256 + Salt an toàn!`, "success");
+    showToast(`Kiểm tra hoàn tất: 100% (${scopedCnt}/${scopedCnt}) tài khoản đã mã hóa PBKDF2-SHA256 + Salt an toàn!`, "success");
     if (STATE.currentTab === 'super_firebase' || STATE.currentTab === 'super_accounts') navigateTo(STATE.currentTab);
 }
 
@@ -824,7 +824,8 @@ function copyFirebaseShareLink(targetSchoolId = null) {
         obj.schoolId = targetSchoolId;
     }
     const payload = btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
-    const base = window.location.href.split('#')[0];
+    const rawBase = window.location.href.split('#')[0].split('?')[0];
+    const base = rawBase.replace(/admin\.html$/i, 'index.html');
     const shareUrl = `${base}#fb=${payload}`;
     copyToClipboard(shareUrl);
     const sch = targetSchoolId ? getSchoolById(targetSchoolId) : null;
@@ -1697,13 +1698,13 @@ function renderSuperAdminFirebaseView(container) {
                 <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center"><i class="fa-solid fa-lock text-lg text-emerald-300"></i></div>
                     <div>
-                        <h3 class="font-bold text-base">Bảo Mật Firebase Security Rules & Mã Hóa Mật Khẩu SHA-256</h3>
+                        <h3 class="font-bold text-base">Bảo Mật Firebase Security Rules & Mã Hóa PBKDF2-SHA256</h3>
                         <p class="text-xs text-emerald-100">Bảo vệ dữ liệu toàn hệ thống đa trường trên Firebase Realtime Database</p>
                     </div>
                 </div>
                 <button type="button" onclick="verifyAllPasswordHashesNow()"
                     class="px-3.5 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-xs transition">
-                    <i class="fa-solid fa-key mr-1"></i>Kiểm tra 100% SHA-256
+                    <i class="fa-solid fa-key mr-1"></i>Kiểm tra 100% PBKDF2
                 </button>
             </div>
 

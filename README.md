@@ -1,23 +1,18 @@
-# Hệ Thống Quản Lý Cơ Sở Vật Chất THPT — Bản Phát Hành V4 (Tinh Gọn • PWA Shortcut ĐT • Bảo Mật Sâu)
+# Hệ Thống Quản Lý Cơ Sở Vật Chất THPT — Bản V5 (Tách Biệt 2 Cổng Đăng Nhập • Chuẩn Hóa Nội Dung • Bảo Mật Sâu)
 
-## 1. Điểm nâng cấp bản V4
-- **Xóa trùng lặp:** Loại bỏ hạng mục trùng `TS018` (`TT39-AMMT-001`), tinh gọn Sidebar Admin BGH & Header, chuẩn hóa nhãn 17 môn Thông tư 39/2021/TT-BGDĐT.
-- **Tối ưu cho người phụ trách:** Bổ sung thanh *Tác vụ nhanh 1 chạm* ngay đầu Dashboard BGH và giữ đủ thông tin thiết yếu trên màn hình.
-- **Xuất Shortcut ra màn hình điện thoại (PWA):** Đầy đủ `manifest.json`, `sw.js`, `icon-192.png`, `icon-512.png`, nút *Shortcut ĐT* hỗ trợ cài trực tiếp 1 chạm (Android) và hướng dẫn trực quan + QR mở nhanh (iOS Safari).
-- **Bảo mật sâu dữ liệu:**
-  - Xóa 100% mật khẩu văn bản thuần khỏi mã nguồn & gỡ bảng đăng nhập nhanh lộ mật khẩu.
-  - Băm mật khẩu **PBKDF2-SHA256 (3.000 vòng + Salt riêng)** + so sánh hằng thời gian.
-  - Mã hóa dữ liệu nhạy cảm trong `localStorage` kèm MAC chống giả mạo (`SECv1`).
-  - Khóa tạm 5 phút sau 5 lần nhập sai mật khẩu (chống brute-force); tự khóa phiên sau 45 phút không thao tác.
-  - Bắt buộc đăng nhập mới xem được dữ liệu trường; cô lập dữ liệu từng trường khi đồng bộ Firebase.
-  - Nhật ký kiểm toán bảo mật + Đổi SĐT/Mật khẩu cho Admin Tổng.
+## 1. Kiến trúc 02 Cổng Đăng nhập tách biệt hoàn toàn
+| Cổng truy cập | Đường dẫn trên Web/Git | Đối tượng sử dụng | Chức năng & Cơ chế bảo vệ |
+| :--- | :--- | :--- | :--- |
+| **Cổng Nhà trường** | `index.html` | Ban Giám hiệu (Admin nhà trường) & Giáo viên các trường | Chọn trường học, đăng nhập BGH/GV, tự đăng ký GV, xem Hướng dẫn GV. **Chặn tài khoản Admin Tổng** đăng nhập tại đây. |
+| **Cổng Admin Tổng** | `admin.html` *(hoặc `#admin` ở bản 1 file)* | Duy nhất **Admin Tổng (Quản trị Hệ thống)** | Giao diện Đen – Hổ phách độc lập, không có đăng ký GV. **Chặn tài khoản BGH/GV** và ghi Nhật ký kiểm toán nếu truy cập sai cổng. |
 
-## 2. Triển khai GitHub Pages
-```bash
-git init
-git add .
-git commit -m "Release v4: Tinh gon, PWA Shortcut DT va Bao mat sau"
-git branch -M main
-git remote add origin https://github.com/<tai-khoan>/<ten-repo>.git
-git push -u origin main
-```
+## 2. Chuẩn hóa nội dung toàn hệ thống
+- Chuẩn chính tả hành chính theo Nghị định 30/2020/NĐ-CP (`Quản lý`, `Đăng ký`, `Thanh lý`) và chuẩn Chương trình GDPT 2018 / Thông tư 39/2021/TT-BGDĐT (17 môn học/nhóm thiết bị, 62 hạng mục chuẩn).
+- Chuẩn hóa phân cấp thuật ngữ: **Admin Tổng (Quản trị Hệ thống)** vs **Admin Nhà trường (Ban Giám hiệu)**; **Thiết bị dạy học tối thiểu thuộc tài sản công (TT39)** vs **Tài sản công ngoài Thông tư 39**.
+- Chuẩn hóa toàn bộ tên tệp xuất Excel / Word / HTML và số quyết định tự động theo mã trường hiện hành (không còn gán cứng tên một trường khi nhân rộng đa trường).
+- Chuẩn hóa toàn bộ nhãn mã hóa về đúng chuẩn **PBKDF2-SHA256 (3.000 vòng + Salt)**.
+
+## 3. Triển khai GitHub Pages & Shortcut điện thoại (PWA)
+1. Đẩy toàn bộ các tệp trong gói lên GitHub và bật **Settings → Pages → Branch: `main` / `/root`**.
+2. Gửi đường dẫn `https://<user>.github.io/<repo>/` (`index.html`) cho các nhà trường; Admin Tổng truy cập riêng tại `https://<user>.github.io/<repo>/admin.html`.
+3. Cả 2 cổng đều có sẵn manifest PWA riêng (`manifest.json` và `manifest-admin.json`) để ghim biểu tượng Shortcut 1 chạm ra màn hình chính điện thoại Android / iPhone.

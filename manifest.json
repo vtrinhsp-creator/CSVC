@@ -1,7 +1,7 @@
 {
-  "name": "Quản Lý Cơ Sở Vật Chất THPT (TT39 & QR)",
+  "name": "Cổng Nhà Trường — Quản Lý CSVC THPT (TT39 & QR)",
   "short_name": "CSVC THPT",
-  "description": "Hệ thống quản lý Cơ sở Vật chất, Thiết bị dạy học tối thiểu Thông tư 39 & Kiểm tra QR từ xa",
+  "description": "Cổng Ban Giám hiệu & Giáo viên quản lý Cơ sở Vật chất, Thiết bị dạy học tối thiểu Thông tư 39 & Kiểm tra QR",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
